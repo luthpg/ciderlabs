@@ -14,6 +14,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Checkout article repository
         uses: actions/checkout@v4
@@ -34,6 +36,17 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Check knowledge references
+        run: pnpm run check:knowledge
+
+      - name: Check doc sync
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            pnpm run check:doc-sync -- --base "origin/$GITHUB_BASE_REF" --ci
+          else
+            pnpm run check:doc-sync -- --base "HEAD~1" --ci
+          fi
 
       - uses: actions/cache@v4
         with:
