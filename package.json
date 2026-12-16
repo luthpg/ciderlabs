@@ -15,7 +15,9 @@
     "check": "biome check --write",
     "content:sync": "node --env-file-if-exists=.env --import tsx scripts/prepare.ts --refresh-reactions",
     "typegen:cms": "microcms-typegen generate",
-    "check:cms": "microcms-typegen check"
+    "check:cms": "microcms-typegen check",
+    "check:knowledge": "node --import tsx scripts/knowledge/check-knowledge-refs.ts",
+    "check:doc-sync": "node --import tsx scripts/knowledge/check-doc-sync.ts"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.4",

@@ -1,6 +1,6 @@
 # ciderlabs
 
-個人開発のプロダクト、ZennとQiitaの技術記事、GASやTypeScript向けOSSライブラリの導入ガイドをまとめたポートフォリオサイト（`https://www.ciderlabs.link`）のリポジトリです。
+個人開発のプロダクト、ZennとQiitaの技術記事、GASやTypeScript向けOSSライブラリの導入ガイドをまとめたポートフォリオサイト（`https://ciderlabs.link`）のリポジトリです。
 
 ## 技術スタック
 
@@ -18,12 +18,14 @@
 ```text
 /
 ├── .github/workflows/
-│   └── deploy.yaml          # CIビルド・Cloudflareデプロイ定義
+│   ├── ci.yaml              # PRチェック（ナレッジ検証・型差分・ビルド検証）
+│   └── deploy.yaml          # 本番ビルド・Cloudflareデプロイ定義
 ├── microcms/
 │   ├── libraries.schema.json # microCMS「libraries」APIスキーマ定義
 │   └── projects.schema.json  # microCMS「projects」APIスキーマ定義
 ├── public/                  # 静的配信アセット
 ├── scripts/
+│   ├── knowledge/           # AIナレッジ参照整合性・ドキュメント同期検証スクリプト
 │   ├── prepare.ts           # 記事原稿の変換・画像抽出・リアクション取得のエントリーポイント
 │   ├── source-index.ts      # 記事リポジトリのインデックス構築・メタデータ検証
 │   ├── articles.ts          # MarkdownからHTMLへの変換とアセットハッシュ化
@@ -42,16 +44,20 @@
 
 パッケージマネージャーには `pnpm` を使用します。
 
-| コマンド                | 内容                                                                       |
-| :---------------------- | :------------------------------------------------------------------------- |
-| `pnpm install`          | 依存パッケージをインストールします                                         |
-| `pnpm run dev`          | 記事データの同期とリアクション取得を実行したあと、開発サーバーを起動します |
-| `pnpm run content:sync` | 記事リポジトリの原稿変換とZenn / Qiitaのリアクション取得のみを実行します   |
-| `pnpm run typecheck`    | TypeScriptの型チェック（`tsc --noEmit`）を実行します                       |
-| `pnpm run build`        | 型チェック、記事同期、静的サイトのビルド（OGP画像生成を含む）を実行します  |
-| `pnpm run preview`      | ビルド済みの `dist/` をローカルでプレビューします                          |
-| `pnpm run check`        | Biomeによるフォーマットとリントを実行します                                |
-| `pnpm run deploy`       | Wrangler経由でCloudflareへデプロイします                                   |
+| コマンド                   | 内容                                                                         |
+| :------------------------- | :--------------------------------------------------------------------------- |
+| `pnpm install`             | 依存パッケージをインストールします                                           |
+| `pnpm run dev`             | 記事データの同期とリアクション取得を実行したあと、開発サーバーを起動します   |
+| `pnpm run content:sync`    | 記事リポジトリの原稿変換とZenn / Qiitaのリアクション取得のみを実行します     |
+| `pnpm run typecheck`       | TypeScriptの型チェック（`tsc --noEmit`）を実行します                         |
+| `pnpm run build`           | 型チェック、記事同期、静的サイトのビルド（OGP画像生成を含む）を実行します    |
+| `pnpm run preview`         | ビルド済みの `dist/` をローカルでプレビューします                            |
+| `pnpm run check`           | Biomeによるフォーマットとリントを実行します                                  |
+| `pnpm run typegen:cms`     | microCMSのスキーマから `src/microcms-types.ts` を再生成します                |
+| `pnpm run check:cms`       | microCMSと `src/microcms-types.ts` の差分を検証します                        |
+| `pnpm run check:knowledge` | AIナレッジ（`AGENTS.md` / `.ai/` / `.agents/skills/`）の参照切れを検証します |
+| `pnpm run check:doc-sync`  | 変更差分に応じたドキュメント同期漏れを検証します                             |
+| `pnpm run deploy`          | Wrangler経由でCloudflareへデプロイします                                     |
 
 ## 環境変数とCI設定
 
@@ -66,7 +72,7 @@ CONTENT_DIR=./../zenn
 
 # 任意設定
 # QIITA_TOKEN=your-qiita-token
-# PREVIOUS_REACTIONS_URL=https://www.ciderlabs.link/reactions.json
+# PREVIOUS_REACTIONS_URL=https://ciderlabs.link/reactions.json
 ```
 
 | 変数名                    | 必須 | 説明                                                                                      |
@@ -94,11 +100,11 @@ CONTENT_DIR=./../zenn
 
 #### Repository Variables
 
-| 名前                     | 必須 | 内容                                                                             |
-| :----------------------- | :--: | :------------------------------------------------------------------------------- |
-| `CONTENT_REPOSITORY`     | 必須 | 記事原稿リポジトリ名（例: `luthpg/zenn`）                                        |
-| `CONTENT_REF`            | 任意 | 取得対象のブランチまたはタグ（未設定時は `main`）                                |
-| `PREVIOUS_REACTIONS_URL` | 推奨 | 前回配信済みのリアクションURL（例: `https://www.ciderlabs.link/reactions.json`） |
+| 名前                     | 必須 | 内容                                                                         |
+| :----------------------- | :--: | :--------------------------------------------------------------------------- |
+| `CONTENT_REPOSITORY`     | 必須 | 記事原稿リポジトリ名（例: `luthpg/zenn`）                                    |
+| `CONTENT_REF`            | 任意 | 取得対象のブランチまたはタグ（未設定時は `main`）                            |
+| `PREVIOUS_REACTIONS_URL` | 推奨 | 前回配信済みのリアクションURL（例: `https://ciderlabs.link/reactions.json`） |
 
 ## microCMSのスキーマ定義
 
