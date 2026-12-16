@@ -48,6 +48,23 @@ function toPosix(filePath: string): string {
   return filePath.split(path.sep).join('/');
 }
 
+function runGitCheckIgnore(candidate: string): boolean {
+  try {
+    execFileSync('git', ['check-ignore', '--quiet', '--', candidate], {
+      cwd: ROOT_DIR,
+      stdio: 'ignore',
+    });
+    return true;
+  } catch (error) {
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error
+        ? (error as { status?: number }).status
+        : undefined;
+    // exit code 1 means not ignored; any other error falls back to false
+    return status === 0;
+  }
+}
+
 function isGitIgnored(relativePath: string): boolean {
   const normalized = toPosix(relativePath)
     .replace(/^\.\//, '')
@@ -57,21 +74,10 @@ function isGitIgnored(relativePath: string): boolean {
   const cached = ignoreCache.get(normalized);
   if (cached !== undefined) return cached;
 
-  let ignored = false;
-  try {
-    execFileSync('git', ['check-ignore', '--quiet', '--', normalized], {
-      cwd: ROOT_DIR,
-      stdio: 'ignore',
-    });
-    ignored = true;
-  } catch (error) {
-    const status =
-      typeof error === 'object' && error !== null && 'status' in error
-        ? (error as { status?: number }).status
-        : undefined;
-    // exit code 1 means not ignored; any other error falls back to false
-    ignored = status === 0;
-  }
+  const ignored =
+    runGitCheckIgnore(normalized) ||
+    (!existsSync(path.resolve(ROOT_DIR, normalized)) &&
+      runGitCheckIgnore(`${normalized}/__probe__`));
 
   ignoreCache.set(normalized, ignored);
   return ignored;
@@ -306,6 +312,11 @@ function main(): void {
   }
 
   targetFiles.sort();
+
+  if (targetFiles.length === 0) {
+    console.error('[check:knowledge] 検証対象ファイルが 0 件でした');
+    process.exit(1);
+  }
 
   const broken: BrokenReference[] = [];
   let totalRefs = 0;
