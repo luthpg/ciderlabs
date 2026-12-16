@@ -31,8 +31,8 @@ description: ciderlabs リポジトリにおけるブランチ作成、Conventio
 コミット前に以下を必ず通過させ、`git status` と `git diff --stat` で意図しないファイル（`.env`、生成キャッシュ、無関係ファイルの整形差分）が混ざっていないことを確認する。
 
 1. `pnpm run typecheck`
-2. 変更対象ファイルの `pnpm exec biome check <対象パス...>`
-3. `pnpm run check:doc-sync`
+2. 変更対象ファイルの `pnpm exec biome check --no-errors-on-unmatched <対象パス...>`（`biome.json` 除外対象の `SKILL.md`・`src/microcms-types.ts` のみ変更時はスキップ可）
+3. `pnpm run check:doc-sync -- --ci`（`REQUIRED` 未更新が 0 件であることをコミット前に確認）
 4. `pnpm run check:knowledge`
 5. 変更範囲に応じて `pnpm run check:cms` / `pnpm run build`
 

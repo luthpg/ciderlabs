@@ -13,7 +13,7 @@
 4. **品質検証**:
    - `AGENTS.md` が 100 行以内、変更した `.ai/` ファイルが 200 行以内目安に収まっていること。
    - 絶対パス（`file:///`）や未確認のコマンド・ファイルパスが混入していないこと。
-   - 変更した全ファイルで `pnpm exec biome check <対象パス>` と `pnpm run typecheck` が通過すること。
+   - 変更した全ファイルで `pnpm exec biome check --no-errors-on-unmatched <対象パス>` と `pnpm run typecheck` が通過すること（`biome.json` 除外対象の `SKILL.md`・`src/microcms-types.ts` のみ変更時は Biome をスキップし、`SKILL.md` は YAML frontmatter と `check:knowledge` で検証する）。
 
 ## 横断整合性チェックマトリクス
 

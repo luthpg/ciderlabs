@@ -6,7 +6,7 @@
 
 | コマンド                           | 検証内容                                                                    | 外部環境変数                 | 実行タイミング                           |
 | :--------------------------------- | :-------------------------------------------------------------------------- | :--------------------------- | :--------------------------------------- |
-| `pnpm run typecheck`               | TypeScript 7（`tsc --noEmit`、`astro/tsconfigs/strict` + `.astro` 含む）    | 不要                         | 全 TS/Astro 変更時（必須）               |
+| `pnpm run typecheck`               | TypeScript 7（`tsc --noEmit`、`tsconfig.json` ベースの型チェック）          | 不要                         | 全 TS/Astro 変更時（必須）               |
 | `pnpm exec biome check <対象パス>` | Biome リント・フォーマット検証（読み取り専用）                              | 不要                         | 変更した全ファイル（必須）               |
 | `pnpm run check`                   | Biome 自動整形・修正（リポジトリ全体）                                      | 不要                         | 整形適用時（無関係ファイルの差分に注意） |
 | `pnpm run check:knowledge`         | `AGENTS.md` / `.ai/` / `.agents/skills/` の参照実在チェック                 | 不要                         | コミット前（必須）・CI                   |
@@ -17,13 +17,13 @@
 
 ## 変更種別ごとの必須ゲート
 
-- **ドキュメント・ナレッジ基盤のみの変更**: `pnpm run check:knowledge` + `pnpm run check:doc-sync` + 変更ファイルの `pnpm exec biome check`。
+- **ドキュメント・ナレッジ基盤のみの変更**: `pnpm run check:knowledge` + `pnpm run check:doc-sync -- --ci` + 変更ファイルの `pnpm exec biome check --no-errors-on-unmatched <対象パス>`。
 - **TypeScript / Astro / CSS / スクリプトの変更**: 上記に加えて `pnpm run typecheck`。外部環境変数が揃うローカルまたは PR CI で `pnpm run build` を確認する。
 - **microCMS スキーマ・型・取得処理の変更**: 上記に加えて `pnpm run check:cms`（スキーマ変更時は先に `pnpm run typegen:cms` で型再生成）。
 
 ## UI / レイアウト変更時の手動確認観点
 
-`pnpm run dev`（または `pnpm exec astro dev --background`）および `pnpm run preview` で以下を確認する（詳細は `.docs/design.md` の「10. レビュー時の確認項目」を部分参照）。
+`pnpm run dev`（または `pnpm run content:sync` 実行後に `pnpm exec astro dev --background`）および `pnpm run preview` で以下を確認する（詳細は `.docs/design.md` の「10. レビュー時の確認項目」を部分参照）。
 
 1. **ライト / ダーク両テーマ**: 初期表示の FOUC 無し、切替ボタン、`meta[name="theme-color"]` 更新、コントラスト視認性。
 2. **レスポンシブと横スクロール**: 320px 幅・200% ズームでページ全体の横スクロールが発生せず、コードブロックと Markdown 表のみ専用領域内で横スクロールすること。

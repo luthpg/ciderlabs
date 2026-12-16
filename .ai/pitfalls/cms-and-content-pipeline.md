@@ -23,7 +23,7 @@ microCMS・外部記事リポジトリ同期・リアクション取得・OGP �
 ### リアクション取得失敗時の前回値消失・`fetchedAt` 上書き
 
 - **NG**: Zenn / Qiita API のレート制限（429）や 5xx 失敗時に空オブジェクトや現在時刻の `fetchedAt` でキャッシュを上書きする。
-- **OK**: `scripts/reactions.ts` の通り、失敗時は前回取得値と元の `fetchedAt` を維持し、401/403/429/5xx 発生時は当該プラットフォームの残リクエストを即打ち切る。ローカルキャッシュ無しで `PREVIOUS_REACTIONS_URL` 復元にも失敗した場合はビルドを中断して公開値を保護する。
+- **OK**: `scripts/reactions.ts` の通り、失敗時は前回取得値と元の `fetchedAt` を維持し、401/403/429/5xx 発生時は当該プラットフォームの残リクエストを即打ち切る。ローカルキャッシュ無しで `PREVIOUS_REACTIONS_URL` 復元にも失敗した場合（未配信の 404 を除く）はビルドを中断して公開値を保護する。
 - **参照**: `scripts/reactions.ts`, `scripts/prepare.ts`
 
 ### Satori OGP 生成のフォント取得（TTF 必須・キャッシュ活用）

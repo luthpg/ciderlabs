@@ -152,21 +152,11 @@ function resolveCandidate(
   fromMarkdownLink: boolean,
 ): string {
   if (fromMarkdownLink) {
-    if (cleanedTarget.startsWith('./') || cleanedTarget.startsWith('../')) {
-      return path.resolve(
-        ROOT_DIR,
-        path.dirname(sourceFileRelative),
-        cleanedTarget,
-      );
-    }
-    const fromSource = path.resolve(
+    return path.resolve(
       ROOT_DIR,
       path.dirname(sourceFileRelative),
       cleanedTarget,
     );
-    if (existsSync(fromSource)) {
-      return fromSource;
-    }
   }
   return path.resolve(ROOT_DIR, cleanedTarget.replace(/^\.\//, ''));
 }
@@ -181,26 +171,32 @@ function checkFile(
 
   let inFence = false;
   let fenceMarker = '';
+  let fenceLength = 0;
   let checkedRefs = 0;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? '';
     const lineNumber = i + 1;
 
-    const fenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
-    if (fenceMatch?.[1]) {
-      const markerChar = fenceMatch[1][0] ?? '`';
-      if (!inFence) {
+    if (!inFence) {
+      const openFenceMatch = /^\s*(`{3,}|~{3,})/.exec(line);
+      if (openFenceMatch?.[1]) {
         inFence = true;
-        fenceMarker = markerChar;
-      } else if (fenceMarker === markerChar) {
+        fenceMarker = openFenceMatch[1][0] ?? '`';
+        fenceLength = openFenceMatch[1].length;
+        continue;
+      }
+    } else {
+      const closeFenceMatch = /^\s*(`{3,}|~{3,})\s*$/.exec(line);
+      if (
+        closeFenceMatch?.[1] &&
+        closeFenceMatch[1][0] === fenceMarker &&
+        closeFenceMatch[1].length >= fenceLength
+      ) {
         inFence = false;
         fenceMarker = '';
+        fenceLength = 0;
       }
-      continue;
-    }
-
-    if (inFence) {
       continue;
     }
 

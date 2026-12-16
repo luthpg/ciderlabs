@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import { existsSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 type SyncLevel = 'REQUIRED' | 'RECOMMENDED' | 'CHECK_IF_SPEC_CHANGED';
 
@@ -240,6 +242,16 @@ function collectChangedFiles(options: CliOptions): {
   return { files, resolvedBase: baseRef };
 }
 
+function isExistingFile(relativePath: string): boolean {
+  const absPath = path.resolve(process.cwd(), relativePath);
+  if (!existsSync(absPath)) return false;
+  try {
+    return statSync(absPath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function main(): void {
   const options = parseArgs(process.argv.slice(2));
   const { files: changedFiles, resolvedBase } = collectChangedFiles(options);
@@ -267,8 +279,12 @@ function main(): void {
     if (matchedFiles.length === 0) continue;
     matchedRuleCount += 1;
 
-    const syncedDocs = rule.docs.filter((doc) => changedFiles.has(doc));
-    const missingDocs = rule.docs.filter((doc) => !changedFiles.has(doc));
+    const syncedDocs = rule.docs.filter(
+      (doc) => changedFiles.has(doc) && isExistingFile(doc),
+    );
+    const missingDocs = rule.docs.filter(
+      (doc) => !changedFiles.has(doc) || !isExistingFile(doc),
+    );
 
     console.log(`\n[${rule.level}] ${rule.name}`);
     console.log(`  説明: ${rule.description}`);

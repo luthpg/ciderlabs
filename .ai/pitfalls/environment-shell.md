@@ -11,7 +11,7 @@
 ### 開発サーバーのフォアグラウンド起動によるターミナル占有
 
 - **NG**: エージェント作業中に `pnpm run dev` や `astro dev` をフォアグラウンドのまま起動してセッションをブロックする。
-- **OK**: 開発サーバーを常駐させる場合は `pnpm exec astro dev --background` を使い、`astro dev status`・`astro dev logs`・`astro dev stop` でライフサイクルを管理する。
+- **OK**: 開発サーバーを常駐させる場合は `pnpm run content:sync` で記事を同期してから `pnpm exec astro dev --background` を使い、`astro dev status`・`astro dev logs`・`astro dev stop` でライフサイクルを管理する。
 - **参照**: `AGENTS.md`, `package.json`
 
 ### TypeScript スクリプト実行時の `tsx` ローダーと `.env` 読み込み
