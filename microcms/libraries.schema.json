@@ -52,10 +52,10 @@
     },
     {
       "fieldId": "npmUrl",
-      "name": "npm URL",
+      "name": "配布先 URL（npm / skills.sh 等）",
       "kind": "text",
       "required": false,
-      "description": "未設定時は https://www.npmjs.com/package/<パッケージ名> を自動生成",
+      "description": "任意。npm・skills.sh・GitHub Marketplace 等の配布ページ URL（未設定時は非表示）",
       "patternMatchValidation": {
         "regexp": {
           "pattern": "^https://"

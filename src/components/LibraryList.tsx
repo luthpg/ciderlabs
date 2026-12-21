@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   buildLibrarySearchText,
   docHref,
+  getLibraryRegistryLink,
   type Library,
   normalize,
 } from '../lib/content';
@@ -110,76 +111,81 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
       </div>
 
       <div className="library-grid">
-        {filtered.map((library) => (
-          <article className="library-card" key={library.id}>
-            <div className="flex items-center justify-between gap-4">
-              <span className="package-icon" aria-hidden="true">
-                ⌘
-              </span>
-              <span className="tag">{library.category}</span>
-            </div>
+        {filtered.map((library) => {
+          const registryLink = getLibraryRegistryLink(library.npmUrl);
+          return (
+            <article className="library-card" key={library.id}>
+              <div className="flex items-center justify-between gap-4">
+                <span className="package-icon" aria-hidden="true">
+                  ⌘
+                </span>
+                <span className="tag">{library.category}</span>
+              </div>
 
-            <h3>
-              <a href={docHref(library.slug)}>{library.name}</a>
-            </h3>
-            <p>{library.description}</p>
+              <h3>
+                <a href={docHref(library.slug)}>{library.name}</a>
+              </h3>
+              <p>{library.description}</p>
 
-            <div className="install">
-              <code>{library.command}</code>
-              <button
-                type="button"
-                className="copy-btn"
-                data-copy={library.command}
-                aria-label={`${library.name}のインストールコマンドをコピー`}
-              >
-                <svg
-                  className="copy-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+              <div className="install">
+                <code>{library.command}</code>
+                <button
+                  type="button"
+                  className="copy-btn"
+                  data-copy={library.command}
+                  aria-label={`${library.name}のインストールコマンドをコピー`}
                 >
-                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-                  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-                </svg>
-                <svg
-                  className="check-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M20 6 9 17l-5-5" />
-                </svg>
-                <span className="copy-label">コピー</span>
-              </button>
-            </div>
+                  <svg
+                    className="copy-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                    <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                  </svg>
+                  <svg
+                    className="check-icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 6 9 17l-5-5" />
+                  </svg>
+                  <span className="copy-label">コピー</span>
+                </button>
+              </div>
 
-            <div className="card-links">
-              <a href={docHref(library.slug)}>導入ガイド →</a>
-              <a
-                href={library.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                GitHub ↗
-              </a>
-              <a
-                href={library.npmUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                npm ↗
-              </a>
-            </div>
-          </article>
-        ))}
+              <div className="card-links">
+                <a href={docHref(library.slug)}>導入ガイド →</a>
+                <a
+                  href={library.repoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub ↗
+                </a>
+                {registryLink && (
+                  <a
+                    href={registryLink.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {registryLink.shortLabel} ↗
+                  </a>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {!filtered.length && (

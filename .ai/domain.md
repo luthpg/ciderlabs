@@ -31,7 +31,7 @@
 - **`Library` の自動補完（`librarySchema.transform`）**:
   - `command` 未設定 → `npm install <name>`
   - `repoUrl` 未設定 → `https://github.com/luthpg/<slug>`
-  - `npmUrl` 未設定 → `https://www.npmjs.com/package/<name>`（`npmjs.org` 入力も `www.npmjs.com` へ正規化）
+  - `npmUrl` 未設定 → `undefined`（未設定時は UI で配布先リンクを非表示。設定時は `npmjs.org` を `www.npmjs.com` へ正規化し、`src/lib/content.ts` の `getLibraryRegistryLink()` でドメインに応じたラベル（`npm` / `skills.sh` / `Marketplace` / ホスト名）を解決）
 - **`Project.visual`（12 種列挙）**: `poohma`, `webapp`, `browser`, `mobile`, `chat`, `api`, `terminal`, `code`, `dashboard`, `automation`, `extension`, `security`。microCMS は単一セレクトでも配列で返すため、`projectSchema` で単体・1 要素配列の両方を受理し文字列へ正規化する。
 - **`Project.markdown` の下書き除外**: `src/lib/content.ts` の `getValidProjectMarkdown()` は 120 文字未満かつ `記載予定|準備中|執筆中|TODO|TBD|WIP` を含む本文を無効（未設定扱い）とみなす。
 - **`Article` の公開判定（`scripts/source-index.ts`）**:

@@ -42,18 +42,11 @@ const deriveLibrarySlug = (name: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-const normalizeNpmUrl = (
-  rawUrl: string | undefined,
-  pkgName: string,
-): string => {
-  if (!rawUrl) {
-    return `https://www.npmjs.com/package/${pkgName.trim()}`;
-  }
-  return rawUrl.replace(
+const normalizeNpmUrl = (rawUrl: string): string =>
+  rawUrl.replace(
     /^https:\/\/(?:www\.)?npmjs\.(?:org|com)\/package\//i,
     'https://www.npmjs.com/package/',
   );
-};
 
 export const librarySchema = base
   .extend({
@@ -76,7 +69,7 @@ export const librarySchema = base
       name: trimmedName,
       command: lib.command ?? `npm install ${trimmedName}`,
       repoUrl: lib.repoUrl ?? `https://github.com/luthpg/${resolvedSlug}`,
-      npmUrl: url.parse(normalizeNpmUrl(lib.npmUrl, trimmedName)),
+      npmUrl: lib.npmUrl ? url.parse(normalizeNpmUrl(lib.npmUrl)) : undefined,
     };
   });
 

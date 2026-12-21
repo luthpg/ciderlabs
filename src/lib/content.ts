@@ -15,6 +15,56 @@ import type { Article, Library, Project } from './schema.server';
 export const docsIndexHref = '/docs/';
 export const docHref = (slug: string) => `/docs/${slug}/`;
 
+export interface LibraryRegistryLink {
+  href: string;
+  shortLabel: string;
+  buttonLabel: string;
+}
+
+export const getLibraryRegistryLink = (
+  rawUrl?: string,
+): LibraryRegistryLink | undefined => {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) return undefined;
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+
+    if (host === 'npmjs.com' || host === 'npmjs.org') {
+      return {
+        href: trimmed,
+        shortLabel: 'npm',
+        buttonLabel: 'npm パッケージを見る',
+      };
+    }
+
+    if (host === 'skills.sh') {
+      return {
+        href: trimmed,
+        shortLabel: 'skills.sh',
+        buttonLabel: 'skills.sh で見る',
+      };
+    }
+
+    if (host === 'github.com' && parsed.pathname.startsWith('/marketplace/')) {
+      return {
+        href: trimmed,
+        shortLabel: 'Marketplace',
+        buttonLabel: 'GitHub Marketplace で見る',
+      };
+    }
+
+    return {
+      href: trimmed,
+      shortLabel: host,
+      buttonLabel: `${host} で見る`,
+    };
+  } catch {
+    return undefined;
+  }
+};
+
 const DRAFT_MARKDOWN_PATTERN = /(?:記載予定|準備中|執筆中|TODO|TBD|WIP)/i;
 
 export const getValidProjectMarkdown = (

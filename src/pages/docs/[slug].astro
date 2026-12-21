@@ -12,6 +12,7 @@ import {
   docsIndexHref,
   findRelatedArticles,
   formatDate,
+  getLibraryRegistryLink,
   type Library,
   projectDetailHref,
 } from '../../lib/content';
@@ -57,6 +58,7 @@ const relatedArticles = findRelatedArticles(articles, {
   name: library.name,
   tags: [library.category],
 });
+const registryLink = getLibraryRegistryLink(library.npmUrl);
 ---
 
 <Base
@@ -134,9 +136,17 @@ const relatedArticles = findRelatedArticles(articles, {
           <a href={library.repoUrl} target="_blank" rel="noopener noreferrer">
             GitHub ↗
           </a>
-          <a href={library.npmUrl} target="_blank" rel="noopener noreferrer">
-            npm ↗
-          </a>
+          {
+            registryLink && (
+              <a
+                href={registryLink.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {registryLink.shortLabel} ↗
+              </a>
+            )
+          }
           <ShareButton
             title={`${library.name} の導入ガイド`}
             text={library.description}
@@ -234,14 +244,18 @@ const relatedArticles = findRelatedArticles(articles, {
             >
               GitHub README で詳細を見る <span aria-hidden="true">↗</span>
             </a>
-            <a
-              class="button outline"
-              href={library.npmUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              npm パッケージを見る <span aria-hidden="true">↗</span>
-            </a>
+            {
+              registryLink && (
+                <a
+                  class="button outline"
+                  href={registryLink.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {registryLink.buttonLabel} <span aria-hidden="true">↗</span>
+                </a>
+              )
+            }
             <ShareButton
               title={`${library.name} の導入ガイド`}
               text={library.description}
