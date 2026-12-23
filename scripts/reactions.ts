@@ -32,6 +32,10 @@ const qiitaResponse = z.object({
   }),
 });
 
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export async function readSnapshot(
   file: string,
 ): Promise<ReactionSnapshot | undefined> {
@@ -99,12 +103,16 @@ export async function refreshReactions(
       }
 
       console.warn(
-        '配信済みリアクションを取得できないため、ローカルキャッシュを使用します',
+        `配信済みリアクション(${options.previousUrl})を取得できないため、ローカルキャッシュを使用します (${formatError(error)})`,
       );
     }
   }
 
   const blocked = new Set<'zenn' | 'qiita'>();
+  const stats = {
+    zenn: { updated: 0, cached: 0, missing: 0 },
+    qiita: { updated: 0, cached: 0, missing: 0 },
+  };
   const result: ReactionSnapshot = { version: 1, items: {} };
 
   for (const article of articles) {
@@ -122,7 +130,14 @@ export async function refreshReactions(
           next[platform] = old;
         }
 
-        if (blocked.has(platform)) return;
+        if (blocked.has(platform)) {
+          if (next[platform]) {
+            stats[platform].cached += 1;
+          } else {
+            stats[platform].missing += 1;
+          }
+          return;
+        }
 
         const source = new URL(url);
         const id = source.pathname.split('/').at(-1)!;
@@ -192,16 +207,33 @@ export async function refreshReactions(
           }
 
           next[platform] = reaction;
-        } catch {
+          stats[platform].updated += 1;
+        } catch (error) {
+          const fallback = next[platform] ? '前回値を保持します' : '前回値なし';
           console.warn(
-            `${platform}: ${article.id} の取得失敗。前回値を保持します`,
+            `${platform}: ${article.id} の取得失敗 (${formatError(error)})。${fallback}`,
           );
+          if (next[platform]) {
+            stats[platform].cached += 1;
+          } else {
+            stats[platform].missing += 1;
+          }
         }
       }),
     );
 
     result.items[article.id] = next;
   }
+
+  const formatPlatformSummary = (platform: 'zenn' | 'qiita') => {
+    const s = stats[platform];
+    const suffix = blocked.has(platform) ? ', blocked' : '';
+    return `${platform}(updated=${s.updated}, cached=${s.cached}, missing=${s.missing}${suffix})`;
+  };
+
+  console.log(
+    `Reactions summary: ${formatPlatformSummary('zenn')}, ${formatPlatformSummary('qiita')}`,
+  );
 
   return snapshotSchema.parse(result);
 }
