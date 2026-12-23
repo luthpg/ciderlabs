@@ -80,7 +80,7 @@ type __MicroCMSTypegenLibrariesRead<Options extends __MicroCMSTypegenReadOptions
   description: string;
   command: string;
   repoUrl: string;
-  npmUrl: string;
+  npmUrl?: string | null;
   markdown: string;
   order: number;
 };
@@ -95,7 +95,7 @@ type __MicroCMSTypegenLibrariesCreate = {
   description: string;
   command: string;
   repoUrl: string;
-  npmUrl: string;
+  npmUrl?: string;
   markdown: string;
   order: number;
 };
