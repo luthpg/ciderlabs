@@ -34,6 +34,12 @@ const ogImageUrl = new URL(ogImage, Astro.site);
 
     <title>{title}</title>
     <link rel="canonical" href={canonical} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={`${site.name} RSS`}
+      href={new URL('/rss.xml', Astro.site)}
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -171,6 +177,7 @@ const ogImageUrl = new URL(ogImage, Astro.site);
         <nav aria-label="サイトリンク">
           <a href="/docs/">ライブラリ一覧</a>
           <a href="/articles/">技術記事一覧</a>
+          <a href="/rss.xml">RSS</a>
           <a href={site.github} target="_blank" rel="noopener noreferrer">
             GitHub ↗
           </a>

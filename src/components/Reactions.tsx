@@ -31,9 +31,8 @@ export default function Reactions({
       aria-label="外部サービスのリアクション"
     >
       {sources.map(({ name, url, value }) => {
-        const hasLikes = value != null && value.likes > 0;
-        const hasStocks =
-          value != null && value.stocks !== undefined && value.stocks > 0;
+        const hasLikes = value != null;
+        const hasStocks = value != null && value.stocks !== undefined;
         const hasComments = value != null && value.comments > 0;
 
         return (

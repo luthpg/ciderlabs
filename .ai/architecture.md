@@ -7,7 +7,7 @@
 - **フレームワーク**: Astro 7（`output: 'static'`, `trailingSlash: 'always'`）+ React 19 Islands（`@astrojs/react`）
 - **スタイリング**: Tailwind CSS v4（`@tailwindcss/vite`）+ `zenn-content-css`
 - **ホスティング**: Cloudflare Workers Static Assets（`wrangler.jsonc`、`dist/` 配信、`html_handling: 'force-trailing-slash'`、`not_found_handling: '404-page'`）
-- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json` を `must-revalidate` に設定
+- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml` を `must-revalidate` に設定
 - **PWA**: `public/manifest.webmanifest` と `public/sw.js`（HTML は Network-First、同一オリジン静的アセットは Stale-While-Revalidate、開発モードでは登録しない）
 
 ## ビルド時データパイプライン
@@ -29,6 +29,7 @@
      - `/404.html`（`src/pages/404.astro`）
    - 静的エンドポイント出力:
      - `/search.json`（`src/pages/search.json.ts`）
+     - `/rss.xml`（`src/pages/rss.xml.ts`）
      - `/robots.txt`（`src/pages/robots.txt.ts`）
      - `/og/default.png`・`/og/articles/[slug].png`・`/og/docs/[slug].png`・`/og/projects/[slug].png`（`src/lib/og.server.tsx` で `satori` + `@resvg/resvg-js` により PNG 生成。Google Fonts の Noto Sans JP TTF を `.generated/fonts/` にキャッシュ）
 
