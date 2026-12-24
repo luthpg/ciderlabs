@@ -52,16 +52,6 @@ if (tocNavs.length > 0) {
   let isStuck = false;
   let rafId = 0;
 
-  const getOffset = (): number => {
-    const headerHeight = siteHeader?.getBoundingClientRect().height ?? 72;
-    const barRect = stickyBar?.getBoundingClientRect();
-    const barHeight =
-      barRect && barRect.height > 0 && stickyBar
-        ? Number.parseFloat(getComputedStyle(stickyBar).height) || 0
-        : 0;
-    return headerHeight + barHeight + 24;
-  };
-
   const applyActiveHeading = (
     next: { id: string; text: string } | null,
   ): void => {
@@ -115,11 +105,20 @@ if (tocNavs.length > 0) {
       return;
     }
 
-    const offset = getOffset();
+    const scrollPadding =
+      Number.parseFloat(
+        getComputedStyle(document.documentElement).scrollPaddingTop,
+      ) || 0;
     let current: { id: string; text: string } | null = null;
 
     for (const heading of headings) {
-      if (heading.el.getBoundingClientRect().top <= offset) {
+      const scrollMargin =
+        Number.parseFloat(getComputedStyle(heading.el).scrollMarginTop) || 0;
+      // Allow for pixel rounding when the browser scrolls to a fragment.
+      if (
+        heading.el.getBoundingClientRect().top <=
+        scrollPadding + scrollMargin + 1
+      ) {
         current = { id: heading.id, text: heading.text };
       } else {
         break;
