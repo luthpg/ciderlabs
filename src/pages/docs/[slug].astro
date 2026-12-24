@@ -42,8 +42,6 @@ const { html, headings, hasEmbeds, hasMath } = await renderMarkdown(
 );
 const copyMarkdown = sanitizeMarkdownForCopy(library.markdown, {
   title: library.name,
-  description: library.description,
-  command: library.command,
 });
 const currentIndex = libraries.findIndex((item) => item.slug === library.slug);
 const prevLibrary = currentIndex > 0 ? libraries[currentIndex - 1] : undefined;
