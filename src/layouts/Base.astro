@@ -210,6 +210,7 @@ const ogImageUrl = new URL(ogImage, Astro.site);
       import '../scripts/copy';
       import '../scripts/theme';
       import '../scripts/share';
+      import '../scripts/toc';
 
       if ('serviceWorker' in navigator && !import.meta.env.DEV) {
         window.addEventListener('load', () => {

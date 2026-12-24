@@ -1,0 +1,100 @@
+---
+export interface TocHeading {
+  id: string;
+  text: string;
+  level: number;
+}
+
+interface Props {
+  headings: readonly TocHeading[];
+  variant: 'mobile' | 'desktop';
+  layout: 'article' | 'docs';
+  title?: string;
+  ariaLabel?: string;
+}
+
+const {
+  headings,
+  variant,
+  layout,
+  title = 'このページの内容',
+  ariaLabel = 'ページ内の目次',
+} = Astro.props;
+
+const desktopVisibilityClass =
+  layout === 'article' ? 'desktop-toc-article' : 'desktop-toc-docs';
+const mobileVisibilityClass =
+  layout === 'article' ? 'sticky-toc-article' : 'sticky-toc-docs';
+---
+
+{
+  variant === 'mobile' ? (
+    headings.length > 0 && (
+      <>
+        <div
+          class:list={['sticky-toc-sentinel', mobileVisibilityClass]}
+          data-sticky-toc-sentinel
+          aria-hidden="true"
+        />
+        <div
+          class:list={['sticky-toc-bar', mobileVisibilityClass]}
+          data-sticky-toc-bar
+        >
+          <details class="sticky-toc" data-sticky-toc>
+            <summary class="sticky-toc-summary">
+              <span class="sticky-toc-label">目次</span>
+              <span
+                class="sticky-toc-current"
+                data-toc-current
+                data-default-label={title}
+              >
+                {title}
+              </span>
+              <svg
+                class="sticky-toc-chevron"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </summary>
+
+            <nav class="sticky-toc-panel" aria-label={ariaLabel} data-toc-nav>
+              {headings.map((heading) => (
+                <a
+                  href={`#${encodeURIComponent(heading.id)}`}
+                  data-level={heading.level}
+                  data-toc-id={heading.id}
+                >
+                  {heading.text}
+                </a>
+              ))}
+            </nav>
+          </details>
+        </div>
+      </>
+    )
+  ) : (
+    <aside class:list={['desktop-toc', desktopVisibilityClass]}>
+      {headings.length > 0 && (
+        <nav aria-label={ariaLabel} data-toc-nav>
+          <p class="eyebrow">{title}</p>
+          {headings.map((heading) => (
+            <a
+              href={`#${encodeURIComponent(heading.id)}`}
+              data-level={heading.level}
+              data-toc-id={heading.id}
+            >
+              {heading.text}
+            </a>
+          ))}
+        </nav>
+      )}
+    </aside>
+  )
+}

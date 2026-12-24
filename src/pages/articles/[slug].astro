@@ -5,6 +5,7 @@ import '../../styles/articles.css';
 import CopyMarkdownButton from '../../components/CopyMarkdownButton.astro';
 import Reactions from '../../components/Reactions';
 import ShareButton from '../../components/ShareButton.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
 import { site } from '../../config/site';
 import Base from '../../layouts/Base.astro';
 import { getArticleDocuments, getArticles } from '../../lib/articles.server';
@@ -100,22 +101,13 @@ const relatedArticles = findRelatedArticles(getArticles(), {
         </div>
       </header>
 
-      {article.headings.length > 0 && (
-        <details class="mobile-toc">
-          <summary>この記事の内容</summary>
-
-          <nav aria-label="記事の目次">
-            {article.headings.map(heading => (
-              <a
-                href={'#' + encodeURIComponent(heading.id)}
-                data-level={heading.level}
-              >
-                {heading.text}
-              </a>
-            ))}
-          </nav>
-        </details>
-      )}
+      <TableOfContents
+        headings={article.headings}
+        variant="mobile"
+        layout="article"
+        title="この記事の内容"
+        ariaLabel="記事の目次"
+      />
 
       <div class="znc doc-content" set:html={article.html} />
 
@@ -152,22 +144,13 @@ const relatedArticles = findRelatedArticles(getArticles(), {
       </footer>
     </article>
 
-    <aside class="desktop-toc">
-      {article.headings.length > 0 && (
-        <nav aria-label="記事の目次">
-          <p class="eyebrow">この記事の内容</p>
-
-          {article.headings.map(heading => (
-            <a
-              href={'#' + encodeURIComponent(heading.id)}
-              data-level={heading.level}
-            >
-              {heading.text}
-            </a>
-          ))}
-        </nav>
-      )}
-    </aside>
+    <TableOfContents
+      headings={article.headings}
+      variant="desktop"
+      layout="article"
+      title="この記事の内容"
+      ariaLabel="記事の目次"
+    />
   </div>
 
   {
