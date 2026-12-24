@@ -93,8 +93,15 @@
   font-size: 0.8rem;
 }
 
-@media (min-width: 1536px) {
+@media (min-width: 1024px) {
   .article-page {
     grid-template-columns: minmax(0, 1fr) 190px;
+    gap: 2.5rem;
+  }
+}
+
+@media (min-width: 1536px) {
+  .article-page {
+    gap: 3rem;
   }
 }

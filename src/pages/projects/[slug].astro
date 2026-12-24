@@ -2,8 +2,9 @@
 import type { GetStaticPaths } from 'astro';
 import 'zenn-content-css/lib/index.css';
 import CopyMarkdownButton from '../../components/CopyMarkdownButton.astro';
-import ShareButton from '../../components/ShareButton.astro';
 import { ProjectVisual } from '../../components/HomeSections';
+import ShareButton from '../../components/ShareButton.astro';
+import TableOfContents from '../../components/TableOfContents.astro';
 import { site } from '../../config/site';
 import Base from '../../layouts/Base.astro';
 import { getContent } from '../../lib/cms.server';
@@ -94,7 +95,7 @@ const relatedArticles = findRelatedArticles(articles, {
 
       {
         projects.length > 1 && (
-          <details class="mobile-toc mb-6 lg:hidden">
+          <details class="mobile-subnav">
             <summary>他のつくったもの（全{projects.length}件）</summary>
             <nav aria-label="つくったもの一覧（モバイル）">
               {projects.map((item) => (
@@ -169,23 +170,13 @@ const relatedArticles = findRelatedArticles(articles, {
         <ProjectVisual project={project} large />
       </div>
 
-      {
-        rendered && rendered.headings.length > 0 && (
-          <details class="mobile-toc">
-            <summary>このページの内容</summary>
-            <nav aria-label="ページ内の目次">
-              {rendered.headings.map((heading) => (
-                <a
-                  href={'#' + encodeURIComponent(heading.id)}
-                  data-level={heading.level}
-                >
-                  {heading.text}
-                </a>
-              ))}
-            </nav>
-          </details>
-        )
-      }
+      <TableOfContents
+        headings={rendered?.headings ?? []}
+        variant="mobile"
+        layout="docs"
+        title="このページの内容"
+        ariaLabel="ページ内の目次"
+      />
 
       {
         rendered ? (
@@ -229,23 +220,13 @@ const relatedArticles = findRelatedArticles(articles, {
       }
     </article>
 
-    <aside class="desktop-toc">
-      {
-        rendered && rendered.headings.length > 0 && (
-          <nav aria-label="ページ内の目次">
-            <p class="eyebrow">このページの内容</p>
-            {rendered.headings.map((heading) => (
-              <a
-                href={'#' + encodeURIComponent(heading.id)}
-                data-level={heading.level}
-              >
-                {heading.text}
-              </a>
-            ))}
-          </nav>
-        )
-      }
-    </aside>
+    <TableOfContents
+      headings={rendered?.headings ?? []}
+      variant="desktop"
+      layout="docs"
+      title="このページの内容"
+      ariaLabel="ページ内の目次"
+    />
   </div>
 
   {
