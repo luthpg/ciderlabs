@@ -32,6 +32,122 @@ const frontmatterSchema = z.object({
     .optional(),
 });
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function resolveMappedUrl(
+  rawUrl: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  const direct = resolvedUrls.get(rawUrl);
+  if (direct !== undefined) return direct;
+  const decoded = safeDecodeURIComponent(rawUrl);
+  return resolvedUrls.get(decoded) ?? rawUrl;
+}
+
+function rewriteSegmentUrls(
+  segment: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  const inlineCodeRegex = /(`+[^`\n]+`+)/g;
+  const parts = segment.split(inlineCodeRegex);
+
+  return parts
+    .map((part, index) => {
+      if (index % 2 === 1) return part;
+
+      return part
+        .replace(
+          /(!?\[[^\]]*\]\()(<[^>\n]+>|[^\s)\n]+)([^)\n]*\))/g,
+          (match, prefix: string, target: string, suffix: string) => {
+            const isAngle = target.startsWith('<') && target.endsWith('>');
+            const inner = isAngle ? target.slice(1, -1) : target;
+            const replaced = resolveMappedUrl(inner, resolvedUrls);
+            if (replaced === inner) return match;
+            return `${prefix}${isAngle ? `<${replaced}>` : replaced}${suffix}`;
+          },
+        )
+        .replace(
+          /^([ \t]*\[[^\]]+\]:[ \t]*)(<[^>\n]+>|\S+)/gm,
+          (match, prefix: string, target: string) => {
+            const isAngle = target.startsWith('<') && target.endsWith('>');
+            const inner = isAngle ? target.slice(1, -1) : target;
+            const replaced = resolveMappedUrl(inner, resolvedUrls);
+            if (replaced === inner) return match;
+            return `${prefix}${isAngle ? `<${replaced}>` : replaced}`;
+          },
+        )
+        .replace(
+          /(<(?:img|a)\b[^>]*?\b(?:src|href)=)(["'])([^"']+)\2/gi,
+          (match, prefix: string, quote: string, target: string) => {
+            const replaced = resolveMappedUrl(target, resolvedUrls);
+            if (replaced === target) return match;
+            return `${prefix}${quote}${replaced}${quote}`;
+          },
+        );
+    })
+    .join('');
+}
+
+function rewriteMarkdownUrls(
+  rawMarkdown: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  if (resolvedUrls.size === 0) return rawMarkdown;
+
+  const lines = rawMarkdown.replace(/\r\n?/g, '\n').split('\n');
+  const chunks: { isCode: boolean; text: string }[] = [];
+  let buffer: string[] = [];
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+
+  for (const line of lines) {
+    if (!inFence) {
+      const openMatch = /^[ \t]*(`{3,}|~{3,})/.exec(line);
+      if (openMatch?.[1]) {
+        if (buffer.length > 0) {
+          chunks.push({ isCode: false, text: buffer.join('\n') });
+          buffer = [];
+        }
+        inFence = true;
+        fenceChar = openMatch[1][0] ?? '`';
+        fenceLen = openMatch[1].length;
+        buffer.push(line);
+      } else {
+        buffer.push(line);
+      }
+    } else {
+      buffer.push(line);
+      const closeRegex = new RegExp(
+        `^[ \\t]*\\${fenceChar}{${fenceLen},}[ \\t]*$`,
+      );
+      if (closeRegex.test(line)) {
+        chunks.push({ isCode: true, text: buffer.join('\n') });
+        buffer = [];
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+      }
+    }
+  }
+
+  if (buffer.length > 0) {
+    chunks.push({ isCode: inFence, text: buffer.join('\n') });
+  }
+
+  return chunks
+    .map((chunk) =>
+      chunk.isCode ? chunk.text : rewriteSegmentUrls(chunk.text, resolvedUrls),
+    )
+    .join('\n');
+}
+
 export async function buildArticles(
   contentDirectory: string,
 ): Promise<ArticleDocument[]> {
@@ -64,6 +180,14 @@ export async function buildArticles(
     const meta = frontmatterSchema.parse(markdown.meta);
     const rendered = await renderMarkdown(markdown.body);
     const $ = load(rendered.html, {}, false);
+    const resolvedUrls = new Map<string, string>();
+    const recordResolvedUrl = (rawUrl: string, resolved: string) => {
+      resolvedUrls.set(rawUrl, resolved);
+      const decoded = safeDecodeURIComponent(rawUrl);
+      if (decoded !== rawUrl) {
+        resolvedUrls.set(decoded, resolved);
+      }
+    };
 
     for (const element of $('img[src], a[href]').toArray()) {
       const node = $(element);
@@ -113,7 +237,9 @@ export async function buildArticles(
           throw new Error(`未公開記事へのリンクがあります: ${rawUrl}`);
         }
 
-        node.attr(attribute, href + match[2]);
+        const resolved = href + match[2];
+        node.attr(attribute, resolved);
+        recordResolvedUrl(rawUrl, resolved);
         continue;
       }
 
@@ -127,7 +253,9 @@ export async function buildArticles(
 
       await writeFile(path.join('public/article-assets', filename), bytes);
 
-      node.attr(attribute, `/article-assets/${filename}${match[2]}`);
+      const resolved = `/article-assets/${filename}${match[2]}`;
+      node.attr(attribute, resolved);
+      recordResolvedUrl(rawUrl, resolved);
     }
 
     output.push({
@@ -154,9 +282,12 @@ export async function buildArticles(
           article.qiita.id
         : undefined,
       reactions: {},
-      markdown: sanitizeMarkdownForCopy(markdown.body, {
-        title: meta.title,
-      }),
+      markdown: sanitizeMarkdownForCopy(
+        rewriteMarkdownUrls(markdown.body, resolvedUrls),
+        {
+          title: meta.title,
+        },
+      ),
       html: $.html(),
       headings: rendered.headings,
       hasEmbeds: rendered.hasEmbeds,
