@@ -7,7 +7,7 @@
 - **フレームワーク**: Astro 7（`output: 'static'`, `trailingSlash: 'always'`）+ React 19 Islands（`@astrojs/react`）
 - **スタイリング**: Tailwind CSS v4（`@tailwindcss/vite`）+ `zenn-content-css`
 - **ホスティング**: Cloudflare Workers Static Assets（`wrangler.jsonc`、`dist/` 配信、`html_handling: 'force-trailing-slash'`、`not_found_handling: '404-page'`）
-- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml` を `must-revalidate` に設定
+- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml`・`/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/*.md` を `must-revalidate` に設定
 - **PWA**: `public/manifest.webmanifest` と `public/sw.js`（HTML は Network-First、同一オリジン静的アセットは Stale-While-Revalidate、開発モードでは登録しない）
 
 ## ビルド時データパイプライン
@@ -30,6 +30,7 @@
    - 静的エンドポイント出力:
      - `/search.json`（`src/pages/search.json.ts`）
      - `/rss.xml`（`src/pages/rss.xml.ts`）
+     - `/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/[slug].md`（`src/lib/llms.server.ts`, `src/pages/llms.txt.ts`, `src/pages/llms-full.txt.ts`, `src/pages/{docs,projects,articles}/[slug].md.ts`）
      - `/robots.txt`（`src/pages/robots.txt.ts`）
      - `/og/default.png`・`/og/articles/[slug].png`・`/og/docs/[slug].png`・`/og/projects/[slug].png`（`src/lib/og.server.tsx` で `satori` + `@resvg/resvg-js` により PNG 生成。Google Fonts の Noto Sans JP TTF を `.generated/fonts/` にキャッシュ）
 
@@ -44,6 +45,7 @@
 | CMS・記事データローダー                               | `src/lib/cms.server.ts`, `src/lib/articles.server.ts`                                                                    |
 | クライアント共通ドメイン関数（URL・タグ・抜粋・日付） | `src/lib/content.ts`                                                                                                     |
 | Markdown レンダリング・コピー用サニタイズ             | `src/lib/markdown.server.ts`                                                                                             |
+| LLM 向けテキスト・個別 Markdown 生成                  | `src/lib/llms.server.ts`                                                                                                 |
 | OGP 画像レンダリング                                  | `src/lib/og.server.tsx`                                                                                                  |
 | 共通レイアウト・クライアント制御                      | `src/layouts/Base.astro`, `src/scripts/theme.ts`, `src/scripts/copy.ts`, `src/scripts/share.ts`, `src/scripts/toast.ts`  |
 | スタイル・デザイントークン                            | `src/styles/global.css`, `src/styles/articles.css`, `.docs/design.md`                                                    |

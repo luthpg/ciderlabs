@@ -66,6 +66,11 @@ const registryLink = getLibraryRegistryLink(library.npmUrl);
   ogImage={`/og/docs/${library.slug}.png`}
 >
   <Fragment slot="head">
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={new URL(`/docs/${library.slug}.md`, Astro.site)}
+    />
     {
       hasEmbeds && (
         <script

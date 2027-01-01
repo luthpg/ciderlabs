@@ -36,3 +36,14 @@
 
 - **決定**: `AGENTS.md`（100 行以内）・`.ai/`・`.agents/skills/`・`.docs/` に知識を分離し、外部依存なしの `scripts/knowledge/`（`check:knowledge` / `check:doc-sync`）を CI ゲートへ組み込む。
 - **理由**: AI エージェントのトークン消費を抑えつつ、ドキュメント参照切れと仕様同期漏れを機械的に防ぐ。
+
+## ADR-08: 多言語化（SSoT 同居ハイブリッド × Gemini 自動英訳・バックオフリトライ＆Fail-Open）
+
+- **決定**: 英語版コンテンツは原文の SSoT と同じ場所へ格納する（`projects`・`libraries` は microCMS 既存 API へ `*En` フィールド＋`translationHash`＋`translationStatus` を追加、`articles` は外部記事リポジトリの `translations/en/<slug>.md` に配置）。翻訳（書き込み）とサイト生成（読み取り）を分離し、Gemini API（Structured Outputs）による自動公開＋`locked` フラグによる手動修正保護を採用する。
+- **失敗耐性**: 専用の失敗キュー DB は持たず、`sourceHash` の不一致・未翻訳状態自体を冪等なリトライキューとして扱う。一時障害（429/5xx/タイムアウト）は `Retry-After` 優先の Exponential Backoff + Full Jitter（最大 4 回）、出力品質エラーは最大 1–2 回のプロンプト再試行、認証エラーや連続失敗時はサーキットブレーカーで安全打ち切りとする。1 件ごとに確定保存してデプロイはブロックせず（Fail-Open）、取りこぼしは日次 `schedule` での自動回収、または `workflow_dispatch` / ローカル CLI から手動リトライする。
+- **理由**: 現行のハイブリッド管理（ADR-02）および API 障害時の前回値保護思想（ADR-04）と整合しつつ、長文記事の Git 編集体験・diff 追跡性と microCMS の容量制限回避を両立できる。
+
+## ADR-09: `llms.txt`・`llms-full.txt`・個別 `.md` エンドポイントのビルド時静的生成
+
+- **決定**: 既存の `sanitizeMarkdownForCopy()`（`src/lib/markdown.server.ts`）を人間向けコピー機能と LLM 向け配信の共通 SSoT とし、`src/lib/llms.server.ts` を通じて `/llms.txt`（llmstxt.org 準拠インデックス）、`/llms-full.txt`（ライブラリ導入ガイド・プロダクト概要の全文結合）、および個別 `.md` エンドポイント（`/docs/[slug].md`, `/projects/[slug].md`, `/articles/[slug].md`）をビルド時に静的生成する。英語版導入（Phase 2 以降）では `/llms.txt`・`/llms-full.txt` を英語主軸へ拡張する。
+- **理由**: AI コーディングエージェントや LLM が HTML ノイズなしで正確な導入ガイド・記事を参照できるようにしつつ、既存の Markdown サニタイズ処理を二重化せずに維持できる。
