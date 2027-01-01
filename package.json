@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "pnpm run content:sync && astro dev",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit --runExternalCode",
     "build": "pnpm run typecheck && pnpm run content:sync && astro build",
     "preview": "astro preview",
     "deploy": "wrangler deploy",
@@ -21,10 +21,10 @@
     "check:doc-sync": "node --import tsx scripts/knowledge/check-doc-sync.ts"
   },
   "dependencies": {
-    "@astrojs/react": "^7.1.4",
+    "@astrojs/react": "^7.1.11",
     "@astrojs/rss": "^4.0.20",
-    "@astrojs/sitemap": "^3.7.4",
-    "astro": "^7.4.7",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.5",
     "cheerio": "^1.2.0",
     "microcms-js-sdk": "^3.6.0",
     "react": "^19.3.1",
@@ -33,20 +33,21 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@astrojs/ts-content-mapper": "^0.2.0",
-    "@biomejs/biome": "^2.6.6",
+    "@astrojs/ts-content-mapper": "^0.2.1",
+    "@biomejs/biome": "^2.6.12",
+    "@google/genai": "^3.12.0",
     "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "^4.3.5",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "microcms-typegen": "^1.0.0",
-    "satori": "^0.63.2",
+    "satori": "^0.67.2",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "wrangler": "^4.158.0",
-    "zenn-content-css": "^0.5.14",
-    "zenn-embed-elements": "^0.5.14",
-    "zenn-markdown-html": "^0.5.14"
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0",
+    "zenn-content-css": "^0.5.20",
+    "zenn-embed-elements": "^0.5.20",
+    "zenn-markdown-html": "^0.5.20"
   }
 }

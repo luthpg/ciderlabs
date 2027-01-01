@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
+import { ApiError, FinishReason, GoogleGenAI } from '@google/genai';
 import { createClient } from 'microcms-js-sdk';
 import { z } from 'zod';
 import {
@@ -169,30 +170,21 @@ function computeBackoffMs(attempt: number, retryAfterMs?: number): number {
     : candidate;
 }
 
-function parseRetryAfterHeader(headerValue: string | null): number | undefined {
-  if (!headerValue) return undefined;
-  const seconds = Number(headerValue);
-  if (Number.isFinite(seconds) && seconds >= 0) {
-    return Math.ceil(seconds * 1000);
-  }
-  const timestamp = Date.parse(headerValue);
-  if (!Number.isNaN(timestamp)) {
-    return Math.max(0, timestamp - Date.now());
-  }
-  return undefined;
-}
-
-function parseGeminiErrorDetails(bodyText: string): {
+function parseGeminiErrorDetails(errorMessage: string): {
   isDailyQuota: boolean;
   retryDelayMs?: number;
   summary: string;
 } {
   let isDailyQuota = false;
   let retryDelayMs: number | undefined;
-  let summary = bodyText.slice(0, 200);
+  let summary = errorMessage.slice(0, 200);
+
+  const jsonStart = errorMessage.indexOf('{');
+  const candidateJson =
+    jsonStart >= 0 ? errorMessage.slice(jsonStart) : errorMessage;
 
   try {
-    const parsed = JSON.parse(bodyText) as {
+    const parsed = JSON.parse(candidateJson) as {
       error?: {
         message?: string;
         status?: string;
@@ -231,7 +223,9 @@ function parseGeminiErrorDetails(bodyText: string): {
       isDailyQuota = true;
     }
   } catch {
-    // Non-JSON error body
+    if (/per\s*day|daily\s*quota/i.test(errorMessage)) {
+      isDailyQuota = true;
+    }
   }
 
   return { isDailyQuota, retryDelayMs, summary };
@@ -287,15 +281,14 @@ const translationOutputBaseSchema = z.object({
 });
 
 async function callGeminiOnce(params: {
-  apiKey: string;
+  ai: GoogleGenAI;
   model: string;
   prompt: string;
   requireMarkdown: boolean;
 }): Promise<string> {
-  const { apiKey, model, prompt, requireMarkdown } = params;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const { ai, model, prompt, requireMarkdown } = params;
 
-  const responseSchema = {
+  const responseJsonSchema = {
     type: 'object',
     properties: {
       categoryEn: {
@@ -321,98 +314,68 @@ async function callGeminiOnce(params: {
       : ['categoryEn', 'descriptionEn'],
   };
 
-  let response: Response;
+  let response: Awaited<ReturnType<typeof ai.models.generateContent>>;
   try {
-    response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+    response = await ai.models.generateContent({
+      model,
+      contents: prompt,
+      config: {
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+        responseJsonSchema,
+        abortSignal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          responseJsonSchema: responseSchema,
-        },
-      }),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch (error) {
+    if (error instanceof ApiError) {
+      const details = parseGeminiErrorDetails(error.message);
+      if (
+        error.status === 401 ||
+        error.status === 403 ||
+        error.status === 404
+      ) {
+        throw new CircuitBreakerError(
+          `Gemini API auth/config error (HTTP ${error.status}): ${details.summary}`,
+        );
+      }
+      if (details.isDailyQuota) {
+        throw new CircuitBreakerError(
+          `Gemini API daily quota exhausted (HTTP ${error.status}): ${details.summary}`,
+        );
+      }
+      if (error.status === 429 || error.status >= 500) {
+        throw new TransientApiError(
+          `Gemini API transient error (HTTP ${error.status}): ${details.summary}`,
+          {
+            status: error.status,
+            retryAfterMs: details.retryDelayMs,
+          },
+        );
+      }
+      throw new Error(
+        `Gemini API error (HTTP ${error.status}): ${details.summary}`,
+      );
+    }
+
     const reason = error instanceof Error ? error.message : 'Network error';
     throw new TransientApiError(`Gemini request failed: ${reason}`);
   }
 
-  const bodyText = await response.text();
-
-  if (!response.ok) {
-    const details = parseGeminiErrorDetails(bodyText);
-    if (
-      response.status === 401 ||
-      response.status === 403 ||
-      response.status === 404
-    ) {
-      throw new CircuitBreakerError(
-        `Gemini API auth/config error (HTTP ${response.status}): ${details.summary}`,
-      );
-    }
-    if (details.isDailyQuota) {
-      throw new CircuitBreakerError(
-        `Gemini API daily quota exhausted (HTTP ${response.status}): ${details.summary}`,
-      );
-    }
-    if (response.status === 429 || response.status >= 500) {
-      const headerMs = parseRetryAfterHeader(
-        response.headers.get('retry-after'),
-      );
-      throw new TransientApiError(
-        `Gemini API transient error (HTTP ${response.status}): ${details.summary}`,
-        {
-          status: response.status,
-          retryAfterMs: details.retryDelayMs ?? headerMs,
-        },
-      );
-    }
-    throw new Error(
-      `Gemini API error (HTTP ${response.status}): ${details.summary}`,
-    );
-  }
-
-  let parsedBody: {
-    candidates?: Array<{
-      finishReason?: string;
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-    promptFeedback?: { blockReason?: string };
-  };
-
-  try {
-    parsedBody = JSON.parse(bodyText);
-  } catch {
-    throw new Error('Gemini API returned non-JSON envelope');
-  }
-
-  const blockReason = parsedBody.promptFeedback?.blockReason;
+  const blockReason = response.promptFeedback?.blockReason;
   if (blockReason) {
     throw new SafetySkipError(`Prompt blocked: ${blockReason}`);
   }
 
-  const candidate = parsedBody.candidates?.[0];
-  const finishReason = candidate?.finishReason;
+  const finishReason = response.candidates?.[0]?.finishReason;
   if (
-    finishReason === 'SAFETY' ||
-    finishReason === 'PROHIBITED_CONTENT' ||
-    finishReason === 'RECITATION'
+    finishReason === FinishReason.SAFETY ||
+    finishReason === FinishReason.PROHIBITED_CONTENT ||
+    finishReason === FinishReason.RECITATION
   ) {
     throw new SafetySkipError(`Candidate blocked: ${finishReason}`);
   }
 
-  const text = candidate?.content?.parts
-    ?.map((part) => part.text ?? '')
-    .join('')
-    .trim();
-
+  const text = response.text?.trim();
   if (!text) {
     throw new Error(
       `Gemini API returned empty content (finishReason=${finishReason ?? 'unknown'})`,
@@ -423,7 +386,7 @@ async function callGeminiOnce(params: {
 }
 
 async function callGeminiWithRetry(params: {
-  apiKey: string;
+  ai: GoogleGenAI;
   model: string;
   prompt: string;
   requireMarkdown: boolean;
@@ -451,21 +414,21 @@ async function callGeminiWithRetry(params: {
 
 async function translateItem(params: {
   item: TargetItem;
-  apiKey: string;
+  ai: GoogleGenAI;
   model: string;
 }): Promise<{
   categoryEn: string;
   descriptionEn: string;
   markdownEn?: string;
 }> {
-  const { item, apiKey, model } = params;
+  const { item, ai, model } = params;
   const requireMarkdown = Boolean(item.markdown);
   let lastValidationError: string | undefined;
 
   for (let attempt = 0; attempt <= MAX_QUALITY_RETRIES; attempt += 1) {
     const prompt = buildTranslationPrompt(item, lastValidationError);
     const rawJson = await callGeminiWithRetry({
-      apiKey,
+      ai,
       model,
       prompt,
       requireMarkdown,
@@ -601,6 +564,14 @@ async function main() {
         })
       : null;
 
+  const geminiClient =
+    !options.dryRun && geminiApiKey
+      ? new GoogleGenAI({
+          apiKey: geminiApiKey,
+          httpOptions: { timeout: REQUEST_TIMEOUT_MS },
+        })
+      : null;
+
   const targets: TargetItem[] = [];
 
   if (options.scope === 'all' || options.scope === 'libraries') {
@@ -688,10 +659,13 @@ async function main() {
     calledGeminiCount += 1;
 
     try {
+      if (!geminiClient) {
+        throw new Error('Gemini client is not initialized.');
+      }
       console.log(`- [translating] ${item.endpoint}/${item.slug}...`);
       const translated = await translateItem({
         item,
-        apiKey: geminiApiKey as string,
+        ai: geminiClient,
         model,
       });
 
