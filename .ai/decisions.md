@@ -39,7 +39,7 @@
 
 ## ADR-08: 多言語化（SSoT 同居ハイブリッド × Gemini 自動英訳・バックオフリトライ＆Fail-Open）
 
-- **決定**: 英語版コンテンツは原文の SSoT と同じ場所へ格納する（`projects`・`libraries` は microCMS 既存 API へ `*En` フィールド＋`translationHash`＋`translationStatus` を追加、`articles` は外部記事リポジトリの `translations/en/<slug>.md` に配置）。翻訳（書き込み）とサイト生成（読み取り）を分離し、Gemini API（Structured Outputs）による自動公開＋`locked` フラグによる手動修正保護を採用する。
+- **決定**: 英語版コンテンツは原文の SSoT と同じ場所へ格納する（`projects`・`libraries` は microCMS 既存 API へ `*En` フィールド＋`translationHash`＋`translationStatus` を追加、`articles` は外部記事リポジトリの `translations/en/<slug>.md` に配置）。翻訳（書き込み）とサイト生成（読み取り）を分離し、Gemini API（Structured Outputs）による自動公開＋`locked` フラグによる手動修正保護を採用する。使用する AI モデルは環境変数（例: `GEMINI_MODEL`）でのみ選択可能とし、ワークフロー入力や CLI 引数での上書きは行わない。
 - **失敗耐性**: 専用の失敗キュー DB は持たず、`sourceHash` の不一致・未翻訳状態自体を冪等なリトライキューとして扱う。一時障害（429/5xx/タイムアウト）は `Retry-After` 優先の Exponential Backoff + Full Jitter（最大 4 回）、出力品質エラーは最大 1–2 回のプロンプト再試行、認証エラーや連続失敗時はサーキットブレーカーで安全打ち切りとする。1 件ごとに確定保存してデプロイはブロックせず（Fail-Open）、取りこぼしは日次 `schedule` での自動回収、または `workflow_dispatch` / ローカル CLI から手動リトライする。
 - **理由**: 現行のハイブリッド管理（ADR-02）および API 障害時の前回値保護思想（ADR-04）と整合しつつ、長文記事の Git 編集体験・diff 追跡性と microCMS の容量制限回避を両立できる。
 
