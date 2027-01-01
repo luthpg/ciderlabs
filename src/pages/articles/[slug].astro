@@ -44,6 +44,11 @@ const relatedArticles = findRelatedArticles(getArticles(), {
   ogImage={`/og/articles/${article.slug}.png`}
 >
   <Fragment slot="head">
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={new URL(`/articles/${article.slug}.md`, Astro.site)}
+    />
     <meta property="article:published_time" content={article.date} />
 
     {article.updatedAt && (

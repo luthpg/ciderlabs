@@ -58,6 +58,11 @@ const relatedArticles = findRelatedArticles(articles, {
   ogImage={`/og/projects/${slug}.png`}
 >
   <Fragment slot="head">
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={new URL(`/projects/${slug}.md`, Astro.site)}
+    />
     {
       rendered?.hasEmbeds && (
         <script

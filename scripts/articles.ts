@@ -32,6 +32,215 @@ const frontmatterSchema = z.object({
     .optional(),
 });
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function resolveMappedUrl(
+  rawUrl: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  const direct = resolvedUrls.get(rawUrl);
+  if (direct !== undefined) return direct;
+  const decoded = safeDecodeURIComponent(rawUrl);
+  return resolvedUrls.get(decoded) ?? rawUrl;
+}
+
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === '\\'; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+function isBlankLineAt(text: string, index: number): boolean {
+  if (text[index] !== '\n') return false;
+  let next = index + 1;
+  while (next < text.length && (text[next] === ' ' || text[next] === '\t')) {
+    next += 1;
+  }
+  return text[next] === '\n';
+}
+
+function splitInlineCode(segment: string): { isCode: boolean; text: string }[] {
+  const result: { isCode: boolean; text: string }[] = [];
+  let cursor = 0;
+  let plainStart = 0;
+
+  while (cursor < segment.length) {
+    if (segment[cursor] !== '`' || isEscaped(segment, cursor)) {
+      cursor += 1;
+      continue;
+    }
+
+    let tickEnd = cursor;
+    while (tickEnd < segment.length && segment[tickEnd] === '`') {
+      tickEnd += 1;
+    }
+    const tickLen = tickEnd - cursor;
+
+    let search = tickEnd;
+    let closeEnd = -1;
+    while (search < segment.length) {
+      if (isBlankLineAt(segment, search)) {
+        break;
+      }
+      if (segment[search] !== '`') {
+        search += 1;
+        continue;
+      }
+      let runEnd = search;
+      while (runEnd < segment.length && segment[runEnd] === '`') {
+        runEnd += 1;
+      }
+      if (runEnd - search === tickLen) {
+        closeEnd = runEnd;
+        break;
+      }
+      search = runEnd;
+    }
+
+    if (closeEnd !== -1) {
+      if (cursor > plainStart) {
+        result.push({ isCode: false, text: segment.slice(plainStart, cursor) });
+      }
+      result.push({ isCode: true, text: segment.slice(cursor, closeEnd) });
+      cursor = closeEnd;
+      plainStart = closeEnd;
+    } else {
+      cursor = tickEnd;
+    }
+  }
+
+  if (plainStart < segment.length) {
+    result.push({ isCode: false, text: segment.slice(plainStart) });
+  }
+
+  return result;
+}
+
+function rewriteSegmentUrls(
+  segment: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  return splitInlineCode(segment)
+    .map(({ isCode, text }) => {
+      if (isCode) return text;
+
+      return text
+        .replace(
+          /(!?\[[^\]]*\]\([ \t]*)(<[^>\n]+>|(?:\([^)\s\n]*\)|[^\s()\n])+)([^)\n]*\))/g,
+          (match, prefix: string, target: string, suffix: string) => {
+            const isAngle = target.startsWith('<') && target.endsWith('>');
+            const inner = isAngle ? target.slice(1, -1) : target;
+            const replaced = resolveMappedUrl(inner, resolvedUrls);
+            if (replaced === inner) return match;
+            return `${prefix}${isAngle ? `<${replaced}>` : replaced}${suffix}`;
+          },
+        )
+        .replace(
+          /^((?:[ \t]*>)*[ \t]*\[[^\]]+\]:[ \t]*(?:\n(?:[ \t]*>)*[ \t]*)?)(<[^>\n]+>|\S+)/gm,
+          (match, prefix: string, target: string) => {
+            const isAngle = target.startsWith('<') && target.endsWith('>');
+            const inner = isAngle ? target.slice(1, -1) : target;
+            const replaced = resolveMappedUrl(inner, resolvedUrls);
+            if (replaced === inner) return match;
+            return `${prefix}${isAngle ? `<${replaced}>` : replaced}`;
+          },
+        )
+        .replace(
+          /(<(?:img|a)\b[^>]*?\b(?:src|href)=)(["'])([^"']+)\2/gi,
+          (match, prefix: string, quote: string, target: string) => {
+            const replaced = resolveMappedUrl(target, resolvedUrls);
+            if (replaced === target) return match;
+            return `${prefix}${quote}${replaced}${quote}`;
+          },
+        );
+    })
+    .join('');
+}
+
+function countBlockquoteDepth(line: string): number {
+  const prefix = /^[ \t>]*/.exec(line)?.[0] ?? '';
+  let count = 0;
+  for (const ch of prefix) {
+    if (ch === '>') count += 1;
+  }
+  return count;
+}
+
+function rewriteMarkdownUrls(
+  rawMarkdown: string,
+  resolvedUrls: ReadonlyMap<string, string>,
+): string {
+  if (resolvedUrls.size === 0) return rawMarkdown;
+
+  const lines = rawMarkdown.replace(/\r\n?/g, '\n').split('\n');
+  const chunks: { isCode: boolean; text: string }[] = [];
+  let buffer: string[] = [];
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
+  let fenceQuoteDepth = 0;
+
+  for (const line of lines) {
+    if (!inFence) {
+      const openMatch = /^([ \t>]*)(`{3,}|~{3,})/.exec(line);
+      if (openMatch?.[2]) {
+        if (buffer.length > 0) {
+          chunks.push({ isCode: false, text: buffer.join('\n') });
+          buffer = [];
+        }
+        inFence = true;
+        fenceChar = openMatch[2][0] ?? '`';
+        fenceLen = openMatch[2].length;
+        fenceQuoteDepth = countBlockquoteDepth(line);
+        buffer.push(line);
+      } else {
+        buffer.push(line);
+      }
+    } else {
+      if (fenceQuoteDepth > 0 && countBlockquoteDepth(line) < fenceQuoteDepth) {
+        chunks.push({ isCode: true, text: buffer.join('\n') });
+        buffer = [line];
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+        fenceQuoteDepth = 0;
+        continue;
+      }
+
+      buffer.push(line);
+      const closeRegex = new RegExp(
+        `^[ \\t>]*\\${fenceChar}{${fenceLen},}[ \\t]*$`,
+      );
+      if (closeRegex.test(line)) {
+        chunks.push({ isCode: true, text: buffer.join('\n') });
+        buffer = [];
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+        fenceQuoteDepth = 0;
+      }
+    }
+  }
+
+  if (buffer.length > 0) {
+    chunks.push({ isCode: inFence, text: buffer.join('\n') });
+  }
+
+  return chunks
+    .map((chunk) =>
+      chunk.isCode ? chunk.text : rewriteSegmentUrls(chunk.text, resolvedUrls),
+    )
+    .join('\n');
+}
+
 export async function buildArticles(
   contentDirectory: string,
 ): Promise<ArticleDocument[]> {
@@ -64,6 +273,14 @@ export async function buildArticles(
     const meta = frontmatterSchema.parse(markdown.meta);
     const rendered = await renderMarkdown(markdown.body);
     const $ = load(rendered.html, {}, false);
+    const resolvedUrls = new Map<string, string>();
+    const recordResolvedUrl = (rawUrl: string, resolved: string) => {
+      resolvedUrls.set(rawUrl, resolved);
+      const decoded = safeDecodeURIComponent(rawUrl);
+      if (decoded !== rawUrl && !resolvedUrls.has(decoded)) {
+        resolvedUrls.set(decoded, resolved);
+      }
+    };
 
     for (const element of $('img[src], a[href]').toArray()) {
       const node = $(element);
@@ -113,7 +330,9 @@ export async function buildArticles(
           throw new Error(`未公開記事へのリンクがあります: ${rawUrl}`);
         }
 
-        node.attr(attribute, href + match[2]);
+        const resolved = href + match[2];
+        node.attr(attribute, resolved);
+        recordResolvedUrl(rawUrl, resolved);
         continue;
       }
 
@@ -127,7 +346,9 @@ export async function buildArticles(
 
       await writeFile(path.join('public/article-assets', filename), bytes);
 
-      node.attr(attribute, `/article-assets/${filename}${match[2]}`);
+      const resolved = `/article-assets/${filename}${match[2]}`;
+      node.attr(attribute, resolved);
+      recordResolvedUrl(rawUrl, resolved);
     }
 
     output.push({
@@ -154,9 +375,12 @@ export async function buildArticles(
           article.qiita.id
         : undefined,
       reactions: {},
-      markdown: sanitizeMarkdownForCopy(markdown.body, {
-        title: meta.title,
-      }),
+      markdown: sanitizeMarkdownForCopy(
+        rewriteMarkdownUrls(markdown.body, resolvedUrls),
+        {
+          title: meta.title,
+        },
+      ),
       html: $.html(),
       headings: rendered.headings,
       hasEmbeds: rendered.hasEmbeds,
