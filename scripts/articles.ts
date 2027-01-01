@@ -50,13 +50,30 @@ function resolveMappedUrl(
   return resolvedUrls.get(decoded) ?? rawUrl;
 }
 
+function isEscaped(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === '\\'; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+function isBlankLineAt(text: string, index: number): boolean {
+  if (text[index] !== '\n') return false;
+  let next = index + 1;
+  while (next < text.length && (text[next] === ' ' || text[next] === '\t')) {
+    next += 1;
+  }
+  return text[next] === '\n';
+}
+
 function splitInlineCode(segment: string): { isCode: boolean; text: string }[] {
   const result: { isCode: boolean; text: string }[] = [];
   let cursor = 0;
   let plainStart = 0;
 
   while (cursor < segment.length) {
-    if (segment[cursor] !== '`') {
+    if (segment[cursor] !== '`' || isEscaped(segment, cursor)) {
       cursor += 1;
       continue;
     }
@@ -70,6 +87,9 @@ function splitInlineCode(segment: string): { isCode: boolean; text: string }[] {
     let search = tickEnd;
     let closeEnd = -1;
     while (search < segment.length) {
+      if (isBlankLineAt(segment, search)) {
+        break;
+      }
       if (segment[search] !== '`') {
         search += 1;
         continue;
@@ -124,7 +144,7 @@ function rewriteSegmentUrls(
           },
         )
         .replace(
-          /^([ \t]*\[[^\]]+\]:[ \t]*(?:\n[ \t]*)?)(<[^>\n]+>|\S+)/gm,
+          /^((?:[ \t]*>)*[ \t]*\[[^\]]+\]:[ \t]*(?:\n(?:[ \t]*>)*[ \t]*)?)(<[^>\n]+>|\S+)/gm,
           (match, prefix: string, target: string) => {
             const isAngle = target.startsWith('<') && target.endsWith('>');
             const inner = isAngle ? target.slice(1, -1) : target;
