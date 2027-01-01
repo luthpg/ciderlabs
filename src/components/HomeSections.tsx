@@ -207,10 +207,13 @@ export function getProjectMeta(project: Project) {
 export function ProjectVisual({
   project,
   large = false,
+  locale = 'ja',
 }: {
   project: Project;
   large?: boolean;
+  locale?: Locale;
 }) {
+  const isEn = locale === 'en';
   const { visual } = project;
   const { shortName, subtitle, slugName, identName, host, tags } =
     getProjectMeta(project);
@@ -228,13 +231,21 @@ export function ProjectVisual({
             <small>{subtitle}</small>
           </div>
 
-          <p>家族でつかう、をひとつに。</p>
+          <p>
+            {isEn
+              ? 'Everything your family uses, in one place.'
+              : '家族でつかう、をひとつに。'}
+          </p>
 
           <div className="mock-account">
             <i>W</i>
             <div>
-              <b>おうちの Wi-Fi</b>
-              <small>家族に共有 · ネットワーク</small>
+              <b>{isEn ? 'Home Wi-Fi' : 'おうちの Wi-Fi'}</b>
+              <small>
+                {isEn
+                  ? 'Shared with family · Network'
+                  : '家族に共有 · ネットワーク'}
+              </small>
             </div>
             <span>↗</span>
           </div>
@@ -242,16 +253,24 @@ export function ProjectVisual({
           <div className="mock-account">
             <i>M</i>
             <div>
-              <b>動画配信サービス</b>
-              <small>家族に共有 · エンタメ</small>
+              <b>{isEn ? 'Streaming Services' : '動画配信サービス'}</b>
+              <small>
+                {isEn
+                  ? 'Shared with family · Entertainment'
+                  : '家族に共有 · エンタメ'}
+              </small>
             </div>
             <span>↗</span>
           </div>
 
-          <div className="mock-safe">⌁ ヒントを暗号化して保存</div>
+          <div className="mock-safe">
+            {isEn ? '⌁ Hints encrypted at rest' : '⌁ ヒントを暗号化して保存'}
+          </div>
         </div>
 
-        <span className="visual-badge">家族だけの、手がかり。</span>
+        <span className="visual-badge">
+          {isEn ? 'Clues, only for family.' : '家族だけの、手がかり。'}
+        </span>
       </div>
     );
   }
@@ -512,7 +531,7 @@ function ProjectCard({
 
   return (
     <article className={`project-card ${large ? 'featured' : ''}`}>
-      <ProjectVisual project={displayProject} large={large} />
+      <ProjectVisual project={displayProject} large={large} locale={locale} />
 
       <div className="card-body">
         <p className="eyebrow">{displayProject.category}</p>

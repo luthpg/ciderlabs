@@ -65,7 +65,7 @@ export default function LibraryList({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={
               isEn
-                ? 'Search by package name, purpose, or keyword (e.g. GAS, Vite, Vitest)'
+                ? 'Search packages or keywords (e.g. GAS, Vite, Vitest)'
                 : 'パッケージ名・用途・キーワードで検索（例: GAS, Vite, Vitest）'
             }
             autoComplete="off"

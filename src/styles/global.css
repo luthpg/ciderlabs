@@ -189,7 +189,7 @@
     backdrop-filter: blur(12px);
   }
   .header-inner {
-    @apply flex h-18 items-center justify-between gap-4 md:h-20 md:gap-6;
+    @apply flex h-18 items-center justify-between gap-2 sm:gap-4 md:h-20 md:gap-6;
   }
   .brand {
     @apply flex shrink-0 items-center gap-2 text-2xl font-bold tracking-tight text-ink;
@@ -213,10 +213,10 @@
     @apply text-primary underline underline-offset-8;
   }
   .header-actions {
-    @apply flex items-center gap-2.5;
+    @apply flex shrink-0 items-center gap-2 sm:gap-2.5;
   }
   .search-trigger {
-    @apply flex min-h-10 items-center gap-3 rounded-lg border border-line px-3.5 py-2 text-sm text-ink hover:bg-mint;
+    @apply flex min-h-10 items-center gap-3 rounded-lg border border-line px-2.5 py-2 text-sm text-ink hover:bg-mint sm:px-3.5;
   }
   .search-trigger kbd {
     @apply hidden rounded bg-mint px-1.5 py-0.5 text-xs text-muted sm:inline;
@@ -225,7 +225,7 @@
     @apply grid size-10 place-items-center rounded-lg border border-line text-ink hover:bg-mint;
   }
   .lang-toggle {
-    @apply inline-flex h-10 min-w-10 items-center justify-center rounded-lg border border-line px-2.5 text-xs font-bold tracking-wider text-ink hover:bg-mint;
+    @apply hidden h-10 min-w-10 items-center justify-center rounded-lg border border-line px-2.5 text-xs font-bold tracking-wider text-ink hover:bg-mint lg:inline-flex;
   }
   .theme-toggle svg {
     @apply size-4;
