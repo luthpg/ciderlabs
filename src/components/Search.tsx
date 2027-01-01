@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { normalize, type SearchItem } from '../lib/content';
+import { type Locale, normalize, type SearchItem } from '../lib/content';
 
 function scoreSearchItem(item: SearchItem, words: string[]): number {
   const normTitle = normalize(item.title);
@@ -28,7 +28,8 @@ function scoreSearchItem(item: SearchItem, words: string[]): number {
   return score;
 }
 
-export default function Search() {
+export default function Search({ locale = 'ja' }: { locale?: Locale }) {
+  const isEn = locale === 'en';
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -150,9 +151,9 @@ export default function Search() {
         className="search-trigger"
         type="button"
         onClick={open}
-        aria-label="サイト内を検索"
+        aria-label={isEn ? 'Search site' : 'サイト内を検索'}
       >
-        <span>検索</span>
+        <span>{isEn ? 'Search' : '検索'}</span>
         <kbd>⌘ K</kbd>
       </button>
 
@@ -165,18 +166,18 @@ export default function Search() {
         onKeyDown={onTitleClick}
       >
         <div className="flex items-center justify-between gap-4">
-          <h2 id="search-title">サイト内を検索</h2>
+          <h2 id="search-title">{isEn ? 'Search site' : 'サイト内を検索'}</h2>
           <button
             className="text-link"
             type="button"
             onClick={() => dialog.current?.close()}
           >
-            閉じる
+            {isEn ? 'Close' : '閉じる'}
           </button>
         </div>
 
         <label className="sr-only" htmlFor="site-search">
-          キーワード
+          {isEn ? 'Keywords' : 'キーワード'}
         </label>
 
         <input
@@ -189,21 +190,29 @@ export default function Search() {
             setActiveIndex(0);
           }}
           onKeyDown={onInputKeyDown}
-          placeholder="記事、ライブラリ、つくったもの（↑↓で移動・Enterで開く）"
+          placeholder={
+            isEn
+              ? 'Projects, libraries, articles (↑↓ to move, Enter to open)'
+              : '記事、ライブラリ、つくったもの（↑↓で移動・Enterで開く）'
+          }
           autoComplete="off"
         />
 
-        {status === 'loading' && <p role="status">読み込み中…</p>}
+        {status === 'loading' && (
+          <p role="status">{isEn ? 'Loading…' : '読み込み中…'}</p>
+        )}
 
         {status === 'error' && (
           <p role="alert">
-            検索データを取得できませんでした。
+            {isEn
+              ? 'Failed to load search index.'
+              : '検索データを取得できませんでした。'}
             <button
               className="text-link"
               type="button"
               onClick={() => void load()}
             >
-              再試行
+              {isEn ? 'Retry' : '再試行'}
             </button>
           </p>
         )}
@@ -212,8 +221,12 @@ export default function Search() {
           <>
             <p className="search-caption" role="status">
               {query.trim()
-                ? `${matches.length}件の候補`
-                : 'つくったもの・導入ガイド・技術記事'}
+                ? isEn
+                  ? `${matches.length} result${matches.length === 1 ? '' : 's'}`
+                  : `${matches.length}件の候補`
+                : isEn
+                  ? 'Projects, Docs & Articles'
+                  : 'つくったもの・導入ガイド・技術記事'}
             </p>
 
             <ul className="search-results">
@@ -234,7 +247,11 @@ export default function Search() {
             </ul>
 
             {!matches.length && (
-              <p className="py-6">別のキーワードで検索してみてください。</p>
+              <p className="py-6">
+                {isEn
+                  ? 'No results found. Try a different keyword.'
+                  : '別のキーワードで検索してみてください。'}
+              </p>
             )}
           </>
         )}

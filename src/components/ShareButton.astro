@@ -1,13 +1,32 @@
 ---
+import { type Locale, uiText } from '../i18n/ui';
+
 interface Props {
   title?: string;
   text?: string;
   url?: string;
   label?: string;
   className?: string;
+  locale?: Locale;
 }
 
-const { title, text, url, label = '共有', className = '' } = Astro.props;
+const {
+  title,
+  text,
+  url,
+  locale = 'ja',
+  label = uiText[locale].shareLabel,
+  className = '',
+} = Astro.props;
+const copiedLabel = uiText[locale].shareCopiedLabel;
+const ariaLabel =
+  locale === 'en'
+    ? title
+      ? `Share "${title}"`
+      : 'Share this page'
+    : title
+      ? `「${title}」を共有する`
+      : 'ページを共有する';
 ---
 
 <button
@@ -18,8 +37,8 @@ const { title, text, url, label = '共有', className = '' } = Astro.props;
   data-share-text={text}
   data-share-url={url}
   data-default-label={label}
-  data-copied-label="URLをコピーしました"
-  aria-label={title ? `「${title}」を共有する` : 'ページを共有する'}
+  data-copied-label={copiedLabel}
+  aria-label={ariaLabel}
 >
   <svg
     class="share-icon"

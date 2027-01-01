@@ -30,7 +30,14 @@ function applyTheme(theme: Theme) {
   }
 
   const isDark = theme === 'dark';
-  const label = isDark ? 'ライトモードに切り替え' : 'ダークモードに切り替え';
+  const isEn = document.documentElement.lang === 'en';
+  const label = isEn
+    ? isDark
+      ? 'Switch to light mode'
+      : 'Switch to dark mode'
+    : isDark
+      ? 'ライトモードに切り替え'
+      : 'ダークモードに切り替え';
 
   for (const button of document.querySelectorAll<HTMLButtonElement>(
     '[data-theme-toggle]',

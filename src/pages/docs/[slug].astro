@@ -14,6 +14,7 @@ import {
   findRelatedArticles,
   formatDate,
   getLibraryRegistryLink,
+  hasEnglishLibrary,
   type Library,
   projectDetailHref,
 } from '../../lib/content';
@@ -58,12 +59,15 @@ const relatedArticles = findRelatedArticles(articles, {
   tags: [library.category],
 });
 const registryLink = getLibraryRegistryLink(library.npmUrl);
+const hasEn = hasEnglishLibrary(library);
 ---
 
 <Base
   title={`${library.name} の導入ガイド | ${site.name}`}
   description={library.description}
   ogImage={`/og/docs/${library.slug}.png`}
+  alternateHref={hasEn ? docHref(library.slug, 'en') : undefined}
+  switchHref={hasEn ? docHref(library.slug, 'en') : '/en/docs/'}
 >
   <Fragment slot="head">
     <link

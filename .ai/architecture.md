@@ -4,10 +4,10 @@
 
 ## システム全体構成
 
-- **フレームワーク**: Astro 7（`output: 'static'`, `trailingSlash: 'always'`）+ React 19 Islands（`@astrojs/react`）
+- **フレームワーク**: Astro 7（`output: 'static'`, `trailingSlash: 'always'`, `i18n: { defaultLocale: 'ja', locales: ['ja', 'en'], routing: { prefixDefaultLocale: false } }`）+ React 19 Islands（`@astrojs/react`）
 - **スタイリング**: Tailwind CSS v4（`@tailwindcss/vite`）+ `zenn-content-css`
 - **ホスティング**: Cloudflare Workers Static Assets（`wrangler.jsonc`、`dist/` 配信、`html_handling: 'force-trailing-slash'`、`not_found_handling: '404-page'`）
-- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml`・`/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/*.md` を `must-revalidate` に設定
+- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml`・`/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/*.md`・`/en/{docs,projects}/*.md` を `must-revalidate` に設定
 - **PWA**: `public/manifest.webmanifest` と `public/sw.js`（HTML は Network-First、同一オリジン静的アセットは Stale-While-Revalidate、開発モードでは登録しない）
 
 ## ビルド時データパイプライン
@@ -22,15 +22,15 @@
 2. **CMS 取得・ページ生成フェーズ（`astro build`）**
    - `src/lib/cms.server.ts`: `microcms-js-sdk` で `projects`・`libraries` を取得し、`src/lib/schema.server.ts` の Zod スキーマで検証・正規化。`src/lib/articles.server.ts` から記事メタデータ（本文 HTML なし）を結合。ビルド時は `pending` Promise でメモ化、開発時はリクエスト毎に再取得。
    - 静的ページ出力:
-     - `/`（`src/pages/index.astro`）
+     - `/`・`/en/`（`src/pages/index.astro`, `src/pages/en/index.astro`）
      - `/articles/`・`/articles/[slug]/`（`src/pages/articles/index.astro`, `src/pages/articles/[slug].astro`）
-     - `/docs/`・`/docs/[slug]/`（`src/pages/docs/index.astro`, `src/pages/docs/[slug].astro`）
-     - `/projects/[slug]/`（`src/pages/projects/[slug].astro`）
+     - `/docs/`・`/docs/[slug]/`・`/en/docs/`・`/en/docs/[slug]/`（`src/pages/docs/`, `src/pages/en/docs/`）
+     - `/projects/[slug]/`・`/en/projects/[slug]/`（`src/pages/projects/`, `src/pages/en/projects/`）
      - `/404.html`（`src/pages/404.astro`）
    - 静的エンドポイント出力:
      - `/search.json`（`src/pages/search.json.ts`）
      - `/rss.xml`（`src/pages/rss.xml.ts`）
-     - `/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/[slug].md`（`src/lib/llms.server.ts`, `src/pages/llms.txt.ts`, `src/pages/llms-full.txt.ts`, `src/pages/{docs,projects,articles}/[slug].md.ts`）
+     - `/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/[slug].md`・`/en/{docs,projects}/[slug].md`（`src/lib/llms.server.ts`、英語翻訳がある項目は英語を優先配信）
      - `/robots.txt`（`src/pages/robots.txt.ts`）
      - `/og/default.png`・`/og/articles/[slug].png`・`/og/docs/[slug].png`・`/og/projects/[slug].png`（`src/lib/og.server.tsx` で `satori` + `@resvg/resvg-js` により PNG 生成。Google Fonts の Noto Sans JP TTF を `.generated/fonts/` にキャッシュ）
 
@@ -38,7 +38,8 @@
 
 | 責任領域                                              | SSoT ファイル                                                                                                            |
 | :---------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- |
-| サイト基本情報・ナビ定義                              | `src/config/site.ts`                                                                                                     |
+| サイト基本情報・ナビ定義                              | `src/config/site.ts`, `src/i18n/ui.ts`                                                                                   |
+| 自動翻訳パイプライン（microCMS JA→EN）                | `scripts/translate.ts`, `.github/workflows/deploy.yaml`                                                                  |
 | Astro / Cloudflare 設定                               | `astro.config.mjs`, `wrangler.jsonc`, `public/_headers`                                                                  |
 | microCMS API スキーマ・自動生成型                     | `microcms/projects.schema.json`, `microcms/libraries.schema.json`, `microcms-typegen.config.ts`, `src/microcms-types.ts` |
 | 実行時 Zod スキーマ・型整合アサーション               | `src/lib/schema.server.ts`                                                                                               |

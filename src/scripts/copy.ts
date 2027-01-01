@@ -20,9 +20,13 @@ document.addEventListener('click', async (event) => {
 
   if (!value) return;
 
+  const isEn = document.documentElement.lang === 'en';
+  const fallbackDefault = isEn ? 'Copy' : 'コピー';
+  const fallbackCopied = isEn ? 'Copied' : 'コピー済み';
+
   const label = button.querySelector<HTMLElement>('.copy-label');
   const defaultLabel =
-    button.dataset.defaultLabel ?? label?.textContent ?? 'コピー';
+    button.dataset.defaultLabel ?? label?.textContent ?? fallbackDefault;
 
   if (!button.dataset.defaultLabel) {
     button.dataset.defaultLabel = defaultLabel;
@@ -30,12 +34,12 @@ document.addEventListener('click', async (event) => {
 
   try {
     await navigator.clipboard.writeText(value);
-    showToast('クリップボードにコピーしました');
+    showToast(isEn ? 'Copied to clipboard' : 'クリップボードにコピーしました');
     button.dataset.copied = 'true';
     if (label) {
-      label.textContent = button.dataset.copiedLabel ?? 'コピー済み';
+      label.textContent = button.dataset.copiedLabel ?? fallbackCopied;
     } else if (button.hasAttribute('data-copy')) {
-      button.textContent = '✓ コピー済み';
+      button.textContent = `✓ ${fallbackCopied}`;
     }
 
     const prevTimer = buttonTimers.get(button);
@@ -46,13 +50,17 @@ document.addEventListener('click', async (event) => {
     const nextTimer = setTimeout(() => {
       delete button.dataset.copied;
       if (label) {
-        label.textContent = button.dataset.defaultLabel ?? 'コピー';
+        label.textContent = button.dataset.defaultLabel ?? fallbackDefault;
       } else if (button.hasAttribute('data-copy')) {
-        button.textContent = button.dataset.defaultLabel ?? 'コピー';
+        button.textContent = button.dataset.defaultLabel ?? fallbackDefault;
       }
     }, 2000);
     buttonTimers.set(button, nextTimer);
   } catch {
-    showToast('コピーできませんでした。テキストを選択してコピーしてください。');
+    showToast(
+      isEn
+        ? 'Failed to copy. Please select and copy the text manually.'
+        : 'コピーできませんでした。テキストを選択してコピーしてください。',
+    );
   }
 });

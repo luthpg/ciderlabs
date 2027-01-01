@@ -32,6 +32,11 @@ type __MicroCMSTypegenProjectsRead<Options extends __MicroCMSTypegenReadOptions 
   order: number;
   slug?: string | null;
   markdown?: string | null;
+  categoryEn?: string | null;
+  descriptionEn?: string | null;
+  markdownEn?: string | null;
+  translationHash?: string | null;
+  translationStatus: ("auto" | "locked")[];
 };
 
 export type Projects = __MicroCMSTypegenProjectsRead<{}>;
@@ -50,6 +55,11 @@ type __MicroCMSTypegenProjectsCreate = {
   order: number;
   slug?: string;
   markdown?: string;
+  categoryEn?: string;
+  descriptionEn?: string;
+  markdownEn?: string;
+  translationHash?: string;
+  translationStatus?: ("auto" | "locked")[];
 };
 
 type __MicroCMSTypegenProjectsUpdate = {
@@ -66,6 +76,11 @@ type __MicroCMSTypegenProjectsUpdate = {
   order?: number;
   slug?: string;
   markdown?: string;
+  categoryEn?: string;
+  descriptionEn?: string;
+  markdownEn?: string;
+  translationHash?: string;
+  translationStatus?: ("auto" | "locked")[];
 };
 
 type __MicroCMSTypegenLibrariesRead<Options extends __MicroCMSTypegenReadOptions = {}> = {
@@ -83,6 +98,11 @@ type __MicroCMSTypegenLibrariesRead<Options extends __MicroCMSTypegenReadOptions
   npmUrl?: string | null;
   markdown: string;
   order: number;
+  categoryEn?: string | null;
+  descriptionEn?: string | null;
+  markdownEn?: string | null;
+  translationHash?: string | null;
+  translationStatus: ("auto" | "locked")[];
 };
 
 export type Libraries = __MicroCMSTypegenLibrariesRead<{}>;
@@ -98,6 +118,11 @@ type __MicroCMSTypegenLibrariesCreate = {
   npmUrl?: string;
   markdown: string;
   order: number;
+  categoryEn?: string;
+  descriptionEn?: string;
+  markdownEn?: string;
+  translationHash?: string;
+  translationStatus?: ("auto" | "locked")[];
 };
 
 type __MicroCMSTypegenLibrariesUpdate = {
@@ -111,9 +136,14 @@ type __MicroCMSTypegenLibrariesUpdate = {
   npmUrl?: string;
   markdown?: string;
   order?: number;
+  categoryEn?: string;
+  descriptionEn?: string;
+  markdownEn?: string;
+  translationHash?: string;
+  translationStatus?: ("auto" | "locked")[];
 };
 
 export type MainServiceSchema = {
-  "projects": { kind: "list"; content: Projects; depths: { 0: __MicroCMSTypegenProjectsRead<{ depth: 0 }>; 1: __MicroCMSTypegenProjectsRead<{ depth: 1 }>; 2: __MicroCMSTypegenProjectsRead<{ depth: 2 }>; 3: __MicroCMSTypegenProjectsRead<{ depth: 3 }> }; fieldPaths: "id" | "createdAt" | "updatedAt" | "publishedAt" | "revisedAt" | "name" | "category" | "description" | "visual" | "featured" | "tags" | "url" | "repoUrl" | "librarySlug" | "order" | "slug" | "markdown"; create: __MicroCMSTypegenExpand<__MicroCMSTypegenProjectsCreate>; update: __MicroCMSTypegenExpand<__MicroCMSTypegenProjectsUpdate> };
-  "libraries": { kind: "list"; content: Libraries; depths: { 0: __MicroCMSTypegenLibrariesRead<{ depth: 0 }>; 1: __MicroCMSTypegenLibrariesRead<{ depth: 1 }>; 2: __MicroCMSTypegenLibrariesRead<{ depth: 2 }>; 3: __MicroCMSTypegenLibrariesRead<{ depth: 3 }> }; fieldPaths: "id" | "createdAt" | "updatedAt" | "publishedAt" | "revisedAt" | "slug" | "name" | "category" | "description" | "command" | "repoUrl" | "npmUrl" | "markdown" | "order"; create: __MicroCMSTypegenExpand<__MicroCMSTypegenLibrariesCreate>; update: __MicroCMSTypegenExpand<__MicroCMSTypegenLibrariesUpdate> };
+  "projects": { kind: "list"; content: Projects; depths: { 0: __MicroCMSTypegenProjectsRead<{ depth: 0 }>; 1: __MicroCMSTypegenProjectsRead<{ depth: 1 }>; 2: __MicroCMSTypegenProjectsRead<{ depth: 2 }>; 3: __MicroCMSTypegenProjectsRead<{ depth: 3 }> }; fieldPaths: "id" | "createdAt" | "updatedAt" | "publishedAt" | "revisedAt" | "name" | "category" | "description" | "visual" | "featured" | "tags" | "url" | "repoUrl" | "librarySlug" | "order" | "slug" | "markdown" | "categoryEn" | "descriptionEn" | "markdownEn" | "translationHash" | "translationStatus"; create: __MicroCMSTypegenExpand<__MicroCMSTypegenProjectsCreate>; update: __MicroCMSTypegenExpand<__MicroCMSTypegenProjectsUpdate> };
+  "libraries": { kind: "list"; content: Libraries; depths: { 0: __MicroCMSTypegenLibrariesRead<{ depth: 0 }>; 1: __MicroCMSTypegenLibrariesRead<{ depth: 1 }>; 2: __MicroCMSTypegenLibrariesRead<{ depth: 2 }>; 3: __MicroCMSTypegenLibrariesRead<{ depth: 3 }> }; fieldPaths: "id" | "createdAt" | "updatedAt" | "publishedAt" | "revisedAt" | "slug" | "name" | "category" | "description" | "command" | "repoUrl" | "npmUrl" | "markdown" | "order" | "categoryEn" | "descriptionEn" | "markdownEn" | "translationHash" | "translationStatus"; create: __MicroCMSTypegenExpand<__MicroCMSTypegenLibrariesCreate>; update: __MicroCMSTypegenExpand<__MicroCMSTypegenLibrariesUpdate> };
 };

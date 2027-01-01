@@ -7,10 +7,28 @@ import { defineConfig } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-  integrations: [react(), sitemap()],
+  integrations: [
+    react(),
+    sitemap({
+      i18n: {
+        defaultLocale: 'ja',
+        locales: {
+          ja: 'ja-JP',
+          en: 'en-US',
+        },
+      },
+    }),
+  ],
   site: 'https://ciderlabs.link',
   output: 'static',
   trailingSlash: 'always',
+  i18n: {
+    defaultLocale: 'ja',
+    locales: ['ja', 'en'],
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
   },

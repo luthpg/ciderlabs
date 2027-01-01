@@ -49,6 +49,7 @@ async function fetchContent(): Promise<SiteContent> {
       ? librariesBySlug.get(project.librarySlug)
       : undefined;
     const validMarkdown = getValidProjectMarkdown(project.markdown);
+    const validMarkdownEn = getValidProjectMarkdown(project.markdownEn);
 
     return {
       ...project,
@@ -60,6 +61,7 @@ async function fetchContent(): Promise<SiteContent> {
             ? [linkedLib.category, 'TypeScript', 'CLI']
             : project.tags,
       markdown: validMarkdown,
+      markdownEn: validMarkdownEn,
     };
   });
 

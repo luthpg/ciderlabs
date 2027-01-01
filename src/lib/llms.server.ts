@@ -1,4 +1,5 @@
 import { site } from '../config/site';
+import { type Locale, siteMeta } from '../i18n/ui';
 import {
   type Article,
   type ArticleDocument,
@@ -6,7 +7,11 @@ import {
   docHref,
   getLibraryRegistryLink,
   getValidProjectMarkdown,
+  hasEnglishLibrary,
+  hasEnglishProject,
   type Library,
+  localizeLibrary,
+  localizeProject,
   normalizeTags,
   type Project,
   projectDetailHref,
@@ -45,55 +50,76 @@ function stripLeadingH1(markdown: string): string {
   return markdown.replace(/^#[ \t]+[^\n]+\n+/, '').trim();
 }
 
-export function buildLibraryMarkdown(library: Library, siteUrl: URL): string {
-  const canonicalUrl = new URL(docHref(library.slug), siteUrl).toString();
-  const registryLink = getLibraryRegistryLink(library.npmUrl);
+export function buildLibraryMarkdown(
+  library: Library,
+  siteUrl: URL,
+  locale: Locale = 'ja',
+): string {
+  const localized = localizeLibrary(library, locale);
+  const canonicalUrl = new URL(
+    docHref(localized.slug, locale),
+    siteUrl,
+  ).toString();
+  const registryLink = getLibraryRegistryLink(localized.npmUrl, locale);
   const metaLines = [
     `- URL: ${canonicalUrl}`,
-    `- Category: ${library.category}`,
-    `- GitHub: ${library.repoUrl}`,
+    `- Category: ${localized.category}`,
+    `- GitHub: ${localized.repoUrl}`,
     ...(registryLink
       ? [`- ${registryLink.shortLabel}: ${registryLink.href}`]
       : []),
   ];
 
   const body = stripLeadingH1(
-    sanitizeMarkdownForCopy(library.markdown, {
-      description: library.description,
-      command: library.command,
+    sanitizeMarkdownForCopy(localized.markdown, {
+      description: localized.description,
+      command: localized.command,
     }),
   );
 
-  return [`# ${library.name}`, metaLines.join('\n'), body]
+  return [`# ${localized.name}`, metaLines.join('\n'), body]
     .filter(Boolean)
     .join('\n\n');
 }
 
-export function buildProjectMarkdown(project: Project, siteUrl: URL): string {
-  const canonicalUrl = new URL(projectDetailHref(project), siteUrl).toString();
+export function buildProjectMarkdown(
+  project: Project,
+  siteUrl: URL,
+  options?: { locale?: Locale; linkedLibraryHasEn?: boolean },
+): string {
+  const locale = options?.locale ?? 'ja';
+  const localized = localizeProject(project, locale);
+  const canonicalUrl = new URL(
+    projectDetailHref(localized, locale),
+    siteUrl,
+  ).toString();
+  const docsMdPath =
+    locale === 'en' && options?.linkedLibraryHasEn
+      ? `/en/docs/${localized.librarySlug}.md`
+      : `/docs/${localized.librarySlug}.md`;
   const metaLines = [
     `- URL: ${canonicalUrl}`,
-    `- Category: ${project.category}`,
-    ...(project.tags.length > 0 ? [`- Tags: ${project.tags.join(', ')}`] : []),
-    ...(project.url ? [`- Live: ${project.url}`] : []),
-    ...(project.repoUrl ? [`- GitHub: ${project.repoUrl}`] : []),
-    ...(project.librarySlug
-      ? [
-          `- Docs: ${new URL(`/docs/${project.librarySlug}.md`, siteUrl).toString()}`,
-        ]
+    `- Category: ${localized.category}`,
+    ...(localized.tags.length > 0
+      ? [`- Tags: ${localized.tags.join(', ')}`]
+      : []),
+    ...(localized.url ? [`- Live: ${localized.url}`] : []),
+    ...(localized.repoUrl ? [`- GitHub: ${localized.repoUrl}`] : []),
+    ...(localized.librarySlug
+      ? [`- Docs: ${new URL(docsMdPath, siteUrl).toString()}`]
       : []),
   ];
 
-  const validMarkdown = getValidProjectMarkdown(project.markdown);
+  const validMarkdown = getValidProjectMarkdown(localized.markdown);
   const body = validMarkdown
     ? stripLeadingH1(
         sanitizeMarkdownForCopy(validMarkdown, {
-          description: project.description,
+          description: localized.description,
         }),
       )
-    : project.description.trim();
+    : localized.description.trim();
 
-  return [`# ${project.name}`, metaLines.join('\n'), body]
+  return [`# ${localized.name}`, metaLines.join('\n'), body]
     .filter(Boolean)
     .join('\n\n');
 }
@@ -127,11 +153,15 @@ export function buildLlmsTxt(params: {
   siteUrl: URL;
 }): string {
   const { projects, libraries, articles, siteUrl } = params;
+  const hasAnyEn =
+    libraries.some(hasEnglishLibrary) || projects.some(hasEnglishProject);
+  const siteDescription = hasAnyEn ? siteMeta.en.description : site.description;
   const sections: string[] = [
     `# ${site.name}`,
-    `> ${normalizeOneLine(site.description)}`,
+    `> ${normalizeOneLine(siteDescription)}`,
     [
-      `- Website: ${new URL('/', siteUrl).toString()}`,
+      `- Website (EN): ${new URL('/en/', siteUrl).toString()}`,
+      `- Website (JA): ${new URL('/', siteUrl).toString()}`,
       `- Full Documentation (Libraries & Projects): ${new URL('/llms-full.txt', siteUrl).toString()}`,
       `- RSS: ${new URL('/rss.xml', siteUrl).toString()}`,
       `- GitHub: ${site.github}`,
@@ -144,8 +174,13 @@ export function buildLlmsTxt(params: {
         '## Libraries & Documentation',
         '',
         ...libraries.map((library) => {
-          const href = new URL(`/docs/${library.slug}.md`, siteUrl).toString();
-          return `- [${library.name}](${href}): ${normalizeOneLine(library.description)}`;
+          const useEn = hasEnglishLibrary(library);
+          const localized = useEn ? localizeLibrary(library, 'en') : library;
+          const href = new URL(
+            useEn ? `/en/docs/${library.slug}.md` : `/docs/${library.slug}.md`,
+            siteUrl,
+          ).toString();
+          return `- [${localized.name}](${href}): ${normalizeOneLine(localized.description)}`;
         }),
       ].join('\n'),
     );
@@ -158,8 +193,13 @@ export function buildLlmsTxt(params: {
         '',
         ...projects.map((project) => {
           const slug = projectSlug(project);
-          const href = new URL(`/projects/${slug}.md`, siteUrl).toString();
-          return `- [${project.name}](${href}): ${normalizeOneLine(project.description)}`;
+          const useEn = hasEnglishProject(project);
+          const localized = useEn ? localizeProject(project, 'en') : project;
+          const href = new URL(
+            useEn ? `/en/projects/${slug}.md` : `/projects/${slug}.md`,
+            siteUrl,
+          ).toString();
+          return `- [${localized.name}](${href}): ${normalizeOneLine(localized.description)}`;
         }),
       ].join('\n'),
     );
@@ -182,6 +222,22 @@ export function buildLlmsTxt(params: {
     );
   }
 
+  const jaOptionalLines = [
+    ...libraries.filter(hasEnglishLibrary).map((library) => {
+      const href = new URL(`/docs/${library.slug}.md`, siteUrl).toString();
+      return `- [${library.name} (JA)](${href}): ${normalizeOneLine(library.description)}`;
+    }),
+    ...projects.filter(hasEnglishProject).map((project) => {
+      const slug = projectSlug(project);
+      const href = new URL(`/projects/${slug}.md`, siteUrl).toString();
+      return `- [${project.name} (JA)](${href}): ${normalizeOneLine(project.description)}`;
+    }),
+  ];
+
+  if (jaOptionalLines.length > 0) {
+    sections.push(['## Optional', '', ...jaOptionalLines].join('\n'));
+  }
+
   return sections.join('\n\n');
 }
 
@@ -191,15 +247,36 @@ export function buildLlmsFullTxt(params: {
   siteUrl: URL;
 }): string {
   const { projects, libraries, siteUrl } = params;
+  const hasAnyEn =
+    libraries.some(hasEnglishLibrary) || projects.some(hasEnglishProject);
+  const siteDescription = hasAnyEn ? siteMeta.en.description : site.description;
   const header = [
     `# ${site.name} — Full Documentation`,
-    `> ${normalizeOneLine(site.description)}`,
+    `> ${normalizeOneLine(siteDescription)}`,
     `For individual technical articles, see ${new URL('/llms.txt', siteUrl).toString()}.`,
   ].join('\n\n');
 
+  const translatedLibrarySlugs = new Set(
+    libraries.filter(hasEnglishLibrary).map((lib) => lib.slug),
+  );
+
   const docs = [
-    ...libraries.map((library) => buildLibraryMarkdown(library, siteUrl)),
-    ...projects.map((project) => buildProjectMarkdown(project, siteUrl)),
+    ...libraries.map((library) =>
+      buildLibraryMarkdown(
+        library,
+        siteUrl,
+        hasEnglishLibrary(library) ? 'en' : 'ja',
+      ),
+    ),
+    ...projects.map((project) =>
+      buildProjectMarkdown(project, siteUrl, {
+        locale: hasEnglishProject(project) ? 'en' : 'ja',
+        linkedLibraryHasEn: Boolean(
+          project.librarySlug &&
+            translatedLibrarySlugs.has(project.librarySlug),
+        ),
+      }),
+    ),
   ];
 
   return [header, ...docs].join('\n\n---\n\n');

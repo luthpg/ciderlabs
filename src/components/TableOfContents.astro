@@ -1,4 +1,6 @@
 ---
+import { type Locale, uiText } from '../i18n/ui';
+
 export interface TocHeading {
   id: string;
   text: string;
@@ -9,6 +11,7 @@ interface Props {
   headings: readonly TocHeading[];
   variant: 'mobile' | 'desktop';
   layout: 'article' | 'docs';
+  locale?: Locale;
   title?: string;
   ariaLabel?: string;
 }
@@ -17,9 +20,11 @@ const {
   headings,
   variant,
   layout,
-  title = 'このページの内容',
-  ariaLabel = 'ページ内の目次',
+  locale = 'ja',
+  title = uiText[locale].tocTitle,
+  ariaLabel = uiText[locale].tocAriaLabel,
 } = Astro.props;
+const tocLabel = uiText[locale].tocLabel;
 
 const desktopVisibilityClass =
   layout === 'article' ? 'desktop-toc-article' : 'desktop-toc-docs';
@@ -42,7 +47,7 @@ const mobileVisibilityClass =
         >
           <details class="sticky-toc" data-sticky-toc>
             <summary class="sticky-toc-summary">
-              <span class="sticky-toc-label">目次</span>
+              <span class="sticky-toc-label">{tocLabel}</span>
               <span
                 class="sticky-toc-current"
                 data-toc-current

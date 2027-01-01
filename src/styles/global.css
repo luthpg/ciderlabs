@@ -224,6 +224,9 @@
   .theme-toggle {
     @apply grid size-10 place-items-center rounded-lg border border-line text-ink hover:bg-mint;
   }
+  .lang-toggle {
+    @apply inline-flex h-10 min-w-10 items-center justify-center rounded-lg border border-line px-2.5 text-xs font-bold tracking-wider text-ink hover:bg-mint;
+  }
   .theme-toggle svg {
     @apply size-4;
   }

@@ -76,6 +76,43 @@
       "required": true,
       "description": "整数。小さい順に表示",
       "initialValue": 1
+    },
+    {
+      "fieldId": "categoryEn",
+      "name": "カテゴリ（英語）",
+      "kind": "text",
+      "required": false,
+      "description": "英語版のカテゴリ表記（自動翻訳または手動入力）"
+    },
+    {
+      "fieldId": "descriptionEn",
+      "name": "説明（英語）",
+      "kind": "textArea",
+      "required": false,
+      "description": "英語版の概要説明（自動翻訳または手動入力）"
+    },
+    {
+      "fieldId": "markdownEn",
+      "name": "導入ガイド本文（英語）",
+      "kind": "textArea",
+      "required": false,
+      "description": "英語版のZenn記法Markdown原文（任意）"
+    },
+    {
+      "fieldId": "translationHash",
+      "name": "翻訳元ハッシュ",
+      "kind": "text",
+      "required": false,
+      "description": "自動翻訳時の日本語原文SHA-256ハッシュ（差分検知・無限ループ防止用）"
+    },
+    {
+      "fieldId": "translationStatus",
+      "name": "翻訳ステータス",
+      "kind": "select",
+      "required": false,
+      "multipleSelect": false,
+      "description": "lockedにすると自動翻訳による上書きを防止",
+      "selectItems": [{ "value": "auto" }, { "value": "locked" }]
     }
   ],
   "customFields": []

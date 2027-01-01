@@ -4,6 +4,27 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      translate_scope:
+        description: "Translation scope"
+        type: choice
+        default: all
+        options:
+          - all
+          - libraries
+          - projects
+      translate_slug:
+        description: "Optional single slug to translate"
+        type: string
+        default: ""
+      translate_force:
+        description: "Force re-translation even when hash matches"
+        type: boolean
+        default: false
+      skip_translate:
+        description: "Skip CMS translation step"
+        type: boolean
+        default: false
   repository_dispatch:
     types:
       - microcms-update
@@ -19,7 +40,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  translate:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    if: >-
+      !(github.event_name == 'workflow_dispatch' && inputs.skip_translate == true) &&
+      !(github.event_name == 'repository_dispatch' && github.event.action == 'articles-update')
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Translate microCMS contents (JA -> EN)
+        env:
+          MICROCMS_SERVICE_DOMAIN: ${{ secrets.MICROCMS_SERVICE_DOMAIN }}
+          MICROCMS_API_KEY: ${{ secrets.MICROCMS_API_KEY }}
+          MICROCMS_WRITE_API_KEY: ${{ secrets.MICROCMS_WRITE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          TRANSLATE_SCOPE: ${{ inputs.translate_scope || 'all' }}
+          TRANSLATE_SLUG: ${{ inputs.translate_slug || '' }}
+          TRANSLATE_FORCE: ${{ inputs.translate_force && 'true' || 'false' }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] || [ -z "$MICROCMS_WRITE_API_KEY" ]; then
+            echo "Skipping translation: GEMINI_API_KEY or MICROCMS_WRITE_API_KEY is not configured."
+            exit 0
+          fi
+          args=("--scope=${TRANSLATE_SCOPE}")
+          if [ -n "$TRANSLATE_SLUG" ]; then
+            args+=("--slug=${TRANSLATE_SLUG}")
+          fi
+          if [ "$TRANSLATE_FORCE" = "true" ]; then
+            args+=("--force")
+          fi
+          pnpm run translate -- "${args[@]}"
+
   deploy:
+    needs: translate
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
 
     steps:

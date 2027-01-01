@@ -18,6 +18,7 @@
   - `pnpm run typecheck`: TypeScript 型チェック（`tsc --noEmit`）
   - `pnpm run check`: Biome 自動修正・整形（検証のみは `pnpm exec biome check`）
   - `pnpm run content:sync`: 外部記事リポジトリ変換・アセット抽出・Zenn/Qiita リアクション取得
+  - `pnpm run translate`: microCMS `libraries` / `projects` の英語自動翻訳（`GEMINI_MODEL` は環境変数のみで指定、`--dry-run` 対応）
   - `pnpm run typegen:cms` / `pnpm run check:cms`: microCMS 型生成 / 型差分検証（要 microCMS 環境変数）
   - `pnpm run build` / `pnpm run preview`: `typecheck` + `content:sync` + 静的サイトビルド / ローカル確認
   - `pnpm run deploy`: Cloudflare Workers Static Assets へデプロイ（`wrangler deploy`）

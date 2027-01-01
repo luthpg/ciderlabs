@@ -13,6 +13,7 @@
 | `pnpm run check:doc-sync`          | 変更差分に対するドキュメント同期チェック（CI は `--ci`）                    | 不要                         | コミット前（必須）・CI                   |
 | `pnpm run check:cms`               | `microcms-typegen check` による実 CMS と `src/microcms-types.ts` の差分検証 | 要 microCMS                  | CMS 関連変更時・CI                       |
 | `pnpm run content:sync`            | 外部記事リポジトリ変換・アセットハッシュ化・リアクション取得                | 要 `CONTENT_DIR`             | 記事同期スクリプト変更時                 |
+| `pnpm run translate -- --dry-run`  | microCMS コンテンツの英語翻訳対象（差分・ロック状態）のドライラン検証       | 要 microCMS（読取）          | 翻訳スクリプト・CMS スキーマ変更時       |
 | `pnpm run build`                   | `typecheck` → `content:sync` → `astro build`（OGP 生成含む）                | 要 microCMS + 記事リポジトリ | リリース前・CI                           |
 
 ## 変更種別ごとの必須ゲート

@@ -1,5 +1,6 @@
 import { load } from 'cheerio';
 import markdownToHtml from 'zenn-markdown-html';
+import type { Locale } from '../i18n/ui';
 
 interface LangMeta {
   key: string;
@@ -224,7 +225,11 @@ export function sanitizeMarkdownForCopy(
   return sections.join('\n\n').trim();
 }
 
-export async function renderMarkdown(markdown: string) {
+export async function renderMarkdown(
+  markdown: string,
+  options?: { locale?: Locale },
+) {
+  const locale = options?.locale ?? 'ja';
   const lines = markdown.split(/\r?\n/);
   const html = await markdownToHtml(markdown, {
     embedOrigin: 'https://embed.zenn.studio',
@@ -310,7 +315,11 @@ export async function renderMarkdown(markdown: string) {
       .attr('href', decoded)
       .attr('target', '_blank')
       .attr('rel', 'noopener noreferrer')
-      .text(`↗ 外部リンクを開く (${label})`);
+      .text(
+        locale === 'en'
+          ? `↗ Open external link (${label})`
+          : `↗ 外部リンクを開く (${label})`,
+      );
 
     container.append(fallback);
   });
@@ -408,11 +417,13 @@ export async function renderMarkdown(markdown: string) {
       );
     }
 
+    const copyAriaLabel = locale === 'en' ? 'Copy code' : 'コードをコピー';
+    const copyLabelText = locale === 'en' ? 'Copy' : 'コピー';
     const copyBtn = $(
-      '<button type="button" class="copy-code" data-copy-code aria-label="コードをコピー">' +
+      `<button type="button" class="copy-code" data-copy-code aria-label="${copyAriaLabel}">` +
         COPY_ICON_SVG +
         CHECK_ICON_SVG +
-        '<span class="copy-label">コピー</span>' +
+        `<span class="copy-label">${copyLabelText}</span>` +
         '</button>',
     );
     toolbar.append(copyBtn);
