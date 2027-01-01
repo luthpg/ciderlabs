@@ -50,20 +50,71 @@ function resolveMappedUrl(
   return resolvedUrls.get(decoded) ?? rawUrl;
 }
 
+function splitInlineCode(segment: string): { isCode: boolean; text: string }[] {
+  const result: { isCode: boolean; text: string }[] = [];
+  let cursor = 0;
+  let plainStart = 0;
+
+  while (cursor < segment.length) {
+    if (segment[cursor] !== '`') {
+      cursor += 1;
+      continue;
+    }
+
+    let tickEnd = cursor;
+    while (tickEnd < segment.length && segment[tickEnd] === '`') {
+      tickEnd += 1;
+    }
+    const tickLen = tickEnd - cursor;
+
+    let search = tickEnd;
+    let closeEnd = -1;
+    while (search < segment.length) {
+      if (segment[search] !== '`') {
+        search += 1;
+        continue;
+      }
+      let runEnd = search;
+      while (runEnd < segment.length && segment[runEnd] === '`') {
+        runEnd += 1;
+      }
+      if (runEnd - search === tickLen) {
+        closeEnd = runEnd;
+        break;
+      }
+      search = runEnd;
+    }
+
+    if (closeEnd !== -1) {
+      if (cursor > plainStart) {
+        result.push({ isCode: false, text: segment.slice(plainStart, cursor) });
+      }
+      result.push({ isCode: true, text: segment.slice(cursor, closeEnd) });
+      cursor = closeEnd;
+      plainStart = closeEnd;
+    } else {
+      cursor = tickEnd;
+    }
+  }
+
+  if (plainStart < segment.length) {
+    result.push({ isCode: false, text: segment.slice(plainStart) });
+  }
+
+  return result;
+}
+
 function rewriteSegmentUrls(
   segment: string,
   resolvedUrls: ReadonlyMap<string, string>,
 ): string {
-  const inlineCodeRegex = /(`+[^`\n]+`+)/g;
-  const parts = segment.split(inlineCodeRegex);
+  return splitInlineCode(segment)
+    .map(({ isCode, text }) => {
+      if (isCode) return text;
 
-  return parts
-    .map((part, index) => {
-      if (index % 2 === 1) return part;
-
-      return part
+      return text
         .replace(
-          /(!?\[[^\]]*\]\()(<[^>\n]+>|[^\s)\n]+)([^)\n]*\))/g,
+          /(!?\[[^\]]*\]\([ \t]*)(<[^>\n]+>|(?:\([^)\s\n]*\)|[^\s()\n])+)([^)\n]*\))/g,
           (match, prefix: string, target: string, suffix: string) => {
             const isAngle = target.startsWith('<') && target.endsWith('>');
             const inner = isAngle ? target.slice(1, -1) : target;
@@ -73,7 +124,7 @@ function rewriteSegmentUrls(
           },
         )
         .replace(
-          /^([ \t]*\[[^\]]+\]:[ \t]*)(<[^>\n]+>|\S+)/gm,
+          /^([ \t]*\[[^\]]+\]:[ \t]*(?:\n[ \t]*)?)(<[^>\n]+>|\S+)/gm,
           (match, prefix: string, target: string) => {
             const isAngle = target.startsWith('<') && target.endsWith('>');
             const inner = isAngle ? target.slice(1, -1) : target;
@@ -94,6 +145,15 @@ function rewriteSegmentUrls(
     .join('');
 }
 
+function countBlockquoteDepth(line: string): number {
+  const prefix = /^[ \t>]*/.exec(line)?.[0] ?? '';
+  let count = 0;
+  for (const ch of prefix) {
+    if (ch === '>') count += 1;
+  }
+  return count;
+}
+
 function rewriteMarkdownUrls(
   rawMarkdown: string,
   resolvedUrls: ReadonlyMap<string, string>,
@@ -106,26 +166,38 @@ function rewriteMarkdownUrls(
   let inFence = false;
   let fenceChar = '';
   let fenceLen = 0;
+  let fenceQuoteDepth = 0;
 
   for (const line of lines) {
     if (!inFence) {
-      const openMatch = /^[ \t]*(`{3,}|~{3,})/.exec(line);
-      if (openMatch?.[1]) {
+      const openMatch = /^([ \t>]*)(`{3,}|~{3,})/.exec(line);
+      if (openMatch?.[2]) {
         if (buffer.length > 0) {
           chunks.push({ isCode: false, text: buffer.join('\n') });
           buffer = [];
         }
         inFence = true;
-        fenceChar = openMatch[1][0] ?? '`';
-        fenceLen = openMatch[1].length;
+        fenceChar = openMatch[2][0] ?? '`';
+        fenceLen = openMatch[2].length;
+        fenceQuoteDepth = countBlockquoteDepth(line);
         buffer.push(line);
       } else {
         buffer.push(line);
       }
     } else {
+      if (fenceQuoteDepth > 0 && countBlockquoteDepth(line) < fenceQuoteDepth) {
+        chunks.push({ isCode: true, text: buffer.join('\n') });
+        buffer = [line];
+        inFence = false;
+        fenceChar = '';
+        fenceLen = 0;
+        fenceQuoteDepth = 0;
+        continue;
+      }
+
       buffer.push(line);
       const closeRegex = new RegExp(
-        `^[ \\t]*\\${fenceChar}{${fenceLen},}[ \\t]*$`,
+        `^[ \\t>]*\\${fenceChar}{${fenceLen},}[ \\t]*$`,
       );
       if (closeRegex.test(line)) {
         chunks.push({ isCode: true, text: buffer.join('\n') });
@@ -133,6 +205,7 @@ function rewriteMarkdownUrls(
         inFence = false;
         fenceChar = '';
         fenceLen = 0;
+        fenceQuoteDepth = 0;
       }
     }
   }
@@ -184,7 +257,7 @@ export async function buildArticles(
     const recordResolvedUrl = (rawUrl: string, resolved: string) => {
       resolvedUrls.set(rawUrl, resolved);
       const decoded = safeDecodeURIComponent(rawUrl);
-      if (decoded !== rawUrl) {
+      if (decoded !== rawUrl && !resolvedUrls.has(decoded)) {
         resolvedUrls.set(decoded, resolved);
       }
     };
