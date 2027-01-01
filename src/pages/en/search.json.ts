@@ -25,6 +25,7 @@ export const GET: APIRoute = async () => {
         title: localized.name,
         href: projectDetailHref(project, hasEn ? 'en' : 'ja'),
         kind: hasEn ? 'Project' : 'Project (JA)',
+        type: 'project' as const,
         keywords: `${localized.description} ${localized.category} ${localized.tags.join(' ')}`,
       };
     }),
@@ -35,6 +36,7 @@ export const GET: APIRoute = async () => {
         title: localized.name,
         href: docHref(library.slug, hasEn ? 'en' : 'ja'),
         kind: hasEn ? 'Docs' : 'Docs (JA)',
+        type: 'docs' as const,
         keywords: buildLibrarySearchText(localized),
       };
     }),
@@ -42,6 +44,7 @@ export const GET: APIRoute = async () => {
       title: article.title,
       href: article.url,
       kind: 'Article (JA)',
+      type: 'article' as const,
       keywords: `${cleanExcerpt(article.description, Number.POSITIVE_INFINITY)} ${normalizeTags(article.tags).join(' ')}`,
     })),
   ];

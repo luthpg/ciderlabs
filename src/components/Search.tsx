@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Locale, normalize, type SearchItem } from '../lib/content';
 
+function resolveSearchItemType(
+  item: SearchItem,
+): 'project' | 'docs' | 'article' | undefined {
+  if (item.type) return item.type;
+  if (item.kind === 'つくったもの' || item.kind.startsWith('Project')) {
+    return 'project';
+  }
+  if (item.kind === 'ドキュメント' || item.kind.startsWith('Docs')) {
+    return 'docs';
+  }
+  if (item.kind === '技術記事' || item.kind.startsWith('Article')) {
+    return 'article';
+  }
+  return undefined;
+}
+
 function scoreSearchItem(item: SearchItem, words: string[]): number {
   const normTitle = normalize(item.title);
   const normKeywords = normalize(item.keywords);
@@ -21,7 +37,8 @@ function scoreSearchItem(item: SearchItem, words: string[]): number {
     }
   }
 
-  if (item.kind === 'ドキュメント' || item.kind === 'つくったもの') {
+  const itemType = resolveSearchItemType(item);
+  if (itemType === 'docs' || itemType === 'project') {
     score += 20;
   }
 
@@ -90,13 +107,13 @@ export default function Search({ locale = 'ja' }: { locale?: Locale }) {
   const matches = useMemo(() => {
     if (words.length === 0) {
       const projects = items
-        .filter((item) => item.kind === 'つくったもの')
+        .filter((item) => resolveSearchItemType(item) === 'project')
         .slice(0, 3);
       const docs = items
-        .filter((item) => item.kind === 'ドキュメント')
+        .filter((item) => resolveSearchItemType(item) === 'docs')
         .slice(0, 4);
       const articles = items
-        .filter((item) => item.kind === '技術記事')
+        .filter((item) => resolveSearchItemType(item) === 'article')
         .slice(0, 3);
       return [...projects, ...docs, ...articles];
     }

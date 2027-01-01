@@ -253,9 +253,12 @@ export type SiteContent = {
   libraries: Library[];
 };
 
+export type SearchItemType = 'project' | 'docs' | 'article';
+
 export type SearchItem = {
   title: string;
   href: string;
   kind: string;
+  type?: SearchItemType;
   keywords: string;
 };
