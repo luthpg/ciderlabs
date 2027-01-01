@@ -1,0 +1,55 @@
+---
+import LibraryList from '../../../components/LibraryList';
+import { site } from '../../../config/site';
+import Base from '../../../layouts/Base.astro';
+import { getContent } from '../../../lib/cms.server';
+
+const content = await getContent();
+---
+
+<Base
+  locale="en"
+  alternateHref="/docs/"
+  title={`Libraries & Documentation | ${site.name}`}
+  description="Open-source packages for Google Apps Script and TypeScript with setup guides and API references."
+>
+  <section class="section shell">
+    <a class="back-link" href="/en/#libraries">← Back to home</a>
+
+    <div class="section-heading mt-6">
+      <div>
+        <p class="eyebrow">OPEN SOURCE & DOCUMENTATION</p>
+        <h1>Tools that make development smoother.</h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-5">
+        <a
+          class="text-link"
+          href={site.github}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub ↗
+        </a>
+        <a
+          class="text-link"
+          href="https://www.npmjs.com/~luth"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          npm ↗
+        </a>
+      </div>
+    </div>
+
+    <p class="lead max-w-3xl">
+      Open-source libraries and setup guides for Google Apps Script (GAS) and
+      TypeScript — covering local development, type inference, routing, unit
+      testing, and CI/CD.
+    </p>
+
+    <div class="mt-8">
+      <LibraryList libraries={content.libraries} locale="en" client:load />
+    </div>
+  </section>
+</Base>

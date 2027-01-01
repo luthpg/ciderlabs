@@ -13,6 +13,7 @@ import {
   findRelatedArticles,
   formatDate,
   getValidProjectMarkdown,
+  hasEnglishProject,
   type Project,
   projectDetailHref,
   projectSlug,
@@ -50,12 +51,15 @@ const relatedArticles = findRelatedArticles(articles, {
   name: project.name,
   tags: project.tags,
 });
+const hasEn = hasEnglishProject(project);
 ---
 
 <Base
   title={`${project.name} | ${site.name}`}
   description={project.description}
   ogImage={`/og/projects/${slug}.png`}
+  alternateHref={hasEn ? projectDetailHref(project, 'en') : undefined}
+  switchHref={hasEn ? projectDetailHref(project, 'en') : '/en/'}
 >
   <Fragment slot="head">
     <link

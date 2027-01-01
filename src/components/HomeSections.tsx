@@ -1,9 +1,14 @@
 import { site } from '../config/site';
+import { type Locale, siteMeta } from '../i18n/ui';
 import {
   docHref,
-  docsIndexHref,
+  getDocsIndexHref,
   getLibraryRegistryLink,
+  hasEnglishLibrary,
+  hasEnglishProject,
   type Library,
+  localizeLibrary,
+  localizeProject,
   type Project,
   projectDetailHref,
   type SiteContent,
@@ -11,36 +16,62 @@ import {
 
 export function Hero({
   counts,
+  locale = 'ja',
 }: {
   counts: Pick<SiteContent, 'projects' | 'articles' | 'libraries'>;
+  locale?: Locale;
 }) {
+  const isEn = locale === 'en';
+  const docsHref = getDocsIndexHref(locale);
+
   return (
     <section className="hero">
       <div className="shell hero-grid">
         <div>
           <p className="eyebrow">BUILD. WRITE. SHARE.</p>
 
-          <h1>
-            小さな不便を、
-            <br />
-            <span className="sunset-mark">つくる楽しさ</span>に。
-          </h1>
+          {isEn ? (
+            <h1>
+              Turning small friction into
+              <br />
+              <span className="sunset-mark">the joy of building</span>.
+            </h1>
+          ) : (
+            <h1>
+              小さな不便を、
+              <br />
+              <span className="sunset-mark">つくる楽しさ</span>に。
+            </h1>
+          )}
 
-          <p className="lead">
-            日々の「ちょっと困った」を、コードで心地よく。
-            <br />
-            GASとTypeScriptを中心に、Webアプリや開発者向けOSSをつくっています。
-          </p>
+          {isEn ? (
+            <p className="lead">
+              Easing everyday rough edges with thoughtful code.
+              <br />
+              Building web apps and developer-focused OSS centered on GAS and
+              TypeScript.
+            </p>
+          ) : (
+            <p className="lead">
+              日々の「ちょっと困った」を、コードで心地よく。
+              <br />
+              GASとTypeScriptを中心に、Webアプリや開発者向けOSSをつくっています。
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-3">
             <a className="button primary" href="#projects">
-              つくったものを見る <span aria-hidden="true">↓</span>
+              {isEn ? 'Explore Projects' : 'つくったものを見る'}{' '}
+              <span aria-hidden="true">↓</span>
             </a>
-            <a className="button outline" href="#writing">
-              技術記事を読む <span aria-hidden="true">↓</span>
-            </a>
-            <a className="button outline" href={docsIndexHref}>
-              ライブラリ・導入ガイド <span aria-hidden="true">→</span>
+            {!isEn && (
+              <a className="button outline" href="#writing">
+                技術記事を読む <span aria-hidden="true">↓</span>
+              </a>
+            )}
+            <a className="button outline" href={docsHref}>
+              {isEn ? 'Libraries & Docs' : 'ライブラリ・導入ガイド'}{' '}
+              <span aria-hidden="true">→</span>
             </a>
           </div>
 
@@ -72,7 +103,11 @@ export function Hero({
             <span>↗</span>
             <div>
               <strong>Open source</strong>
-              <small>つくった道具を、みんなへ。</small>
+              <small>
+                {isEn
+                  ? 'Sharing tools built for real work.'
+                  : 'つくった道具を、みんなへ。'}
+              </small>
             </div>
           </div>
 
@@ -80,28 +115,47 @@ export function Hero({
             <span>✳</span>
             <div>
               <strong>Learn in public.</strong>
-              <small>学びも、試行錯誤も。</small>
+              <small>
+                {isEn
+                  ? 'Notes, experiments, and takeaways.'
+                  : '学びも、試行錯誤も。'}
+              </small>
             </div>
           </div>
         </div>
       </div>
 
       <div className="shell stats">
-        {[
-          ['つくったもの', counts.projects.length, '#projects'],
-          ['技術記事', counts.articles.length, '#writing'],
-          ['ライブラリ', counts.libraries.length, '#libraries'],
-        ].map(([label, count, href]) => (
+        {(isEn
+          ? [
+              ['Projects', counts.projects.length, '#projects'],
+              ['Libraries', counts.libraries.length, '#libraries'],
+              ['Articles (JA)', counts.articles.length, '/articles/'],
+            ]
+          : [
+              ['つくったもの', counts.projects.length, '#projects'],
+              ['技術記事', counts.articles.length, '#writing'],
+              ['ライブラリ', counts.libraries.length, '#libraries'],
+            ]
+        ).map(([label, count, href]) => (
           <a key={label} href={String(href)} className="stat-item">
             <strong>{String(count).padStart(2, '0')}</strong>
             <span>{label}</span>
           </a>
         ))}
-        <p>
-          小さくつくる。
-          <br />
-          少しずつ、よくする。
-        </p>
+        {isEn ? (
+          <p>
+            Build small.
+            <br />
+            Refine step by step.
+          </p>
+        ) : (
+          <p>
+            小さくつくる。
+            <br />
+            少しずつ、よくする。
+          </p>
+        )}
       </div>
     </section>
   );
@@ -437,41 +491,62 @@ export function ProjectVisual({
 function ProjectCard({
   project,
   large = false,
+  locale = 'ja',
+  translatedLibrarySlugs,
 }: {
   project: Project;
   large?: boolean;
+  locale?: Locale;
+  translatedLibrarySlugs?: Set<string>;
 }) {
-  const detailUrl = projectDetailHref(project);
+  const isEn = locale === 'en';
+  const displayProject = localizeProject(project, locale);
+  const detailLocale: Locale = isEn && hasEnglishProject(project) ? 'en' : 'ja';
+  const detailUrl = projectDetailHref(project, detailLocale);
+  const linkedDocLocale: Locale =
+    isEn &&
+    project.librarySlug &&
+    translatedLibrarySlugs?.has(project.librarySlug)
+      ? 'en'
+      : 'ja';
 
   return (
     <article className={`project-card ${large ? 'featured' : ''}`}>
-      <ProjectVisual project={project} large={large} />
+      <ProjectVisual project={displayProject} large={large} />
 
       <div className="card-body">
-        <p className="eyebrow">{project.category}</p>
+        <p className="eyebrow">{displayProject.category}</p>
 
         <h3>
-          <a href={detailUrl}>{project.name}</a>
+          <a href={detailUrl}>{displayProject.name}</a>
         </h3>
 
-        <p className="whitespace-pre-line">{project.description}</p>
+        <p className="whitespace-pre-line">{displayProject.description}</p>
 
         <div className="tags">
-          {project.tags.map((tag) => (
+          {displayProject.tags.map((tag) => (
             <span key={tag}>{tag}</span>
           ))}
         </div>
 
         <div className="card-links">
           <a href={detailUrl} className="card-action-primary">
-            詳細を見る →
+            {isEn
+              ? detailLocale === 'en'
+                ? 'View details →'
+                : 'View details (JA) →'
+              : '詳細を見る →'}
           </a>
           {project.librarySlug && (
             <a
-              href={docHref(project.librarySlug)}
+              href={docHref(project.librarySlug, linkedDocLocale)}
               className="card-action-secondary"
             >
-              導入ガイド →
+              {isEn
+                ? linkedDocLocale === 'en'
+                  ? 'Docs →'
+                  : 'Docs (JA) →'
+                : '導入ガイド →'}
             </a>
           )}
           {project.url && (
@@ -481,7 +556,7 @@ function ProjectCard({
               rel="noopener noreferrer"
               className="card-action-secondary"
             >
-              サイトを見る ↗
+              {isEn ? 'Visit site ↗' : 'サイトを見る ↗'}
             </a>
           )}
           {project.repoUrl && (
@@ -500,32 +575,62 @@ function ProjectCard({
   );
 }
 
-export function Projects({ projects }: { projects: Project[] }) {
+export function Projects({
+  projects,
+  libraries = [],
+  locale = 'ja',
+}: {
+  projects: Project[];
+  libraries?: Library[];
+  locale?: Locale;
+}) {
+  const isEn = locale === 'en';
   const main = projects.find((project) => project.featured) ?? projects[0];
+  const translatedLibrarySlugs = new Set(
+    libraries.filter(hasEnglishLibrary).map((lib) => lib.slug),
+  );
 
   return (
     <section id="projects" className="section shell">
       <div className="section-heading">
         <div>
           <p className="eyebrow">01 / PROJECTS</p>
-          <h2>
-            「あったらいいな」を、
-            <wbr />
-            つくりました。
-          </h2>
+          {isEn ? (
+            <h2>Built from everyday needs.</h2>
+          ) : (
+            <h2>
+              「あったらいいな」を、
+              <wbr />
+              つくりました。
+            </h2>
+          )}
         </div>
-        <p>日々の困りごとから生まれた、アプリと開発ツール。</p>
+        <p>
+          {isEn
+            ? 'Apps and developer tools born from real-world friction.'
+            : '日々の困りごとから生まれた、アプリと開発ツール。'}
+        </p>
       </div>
 
       {main && (
         <div className="projects-grid">
-          <ProjectCard project={main} large />
+          <ProjectCard
+            project={main}
+            large
+            locale={locale}
+            translatedLibrarySlugs={translatedLibrarySlugs}
+          />
 
           <div className="side-projects">
             {projects
               .filter((project) => project.id !== main.id)
               .map((project) => (
-                <ProjectCard key={project.id} project={project} />
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  locale={locale}
+                  translatedLibrarySlugs={translatedLibrarySlugs}
+                />
               ))}
           </div>
         </div>
@@ -534,32 +639,59 @@ export function Projects({ projects }: { projects: Project[] }) {
   );
 }
 
-export function Libraries({ libraries }: { libraries: Library[] }) {
+export function Libraries({
+  libraries,
+  locale = 'ja',
+}: {
+  libraries: Library[];
+  locale?: Locale;
+}) {
+  const isEn = locale === 'en';
+  const docsHref = getDocsIndexHref(locale);
   const featuredLibraries = libraries.slice(0, 4);
   const bannerLibraries = libraries.slice(0, 2);
+  const resolveDocHref = (library: Library) =>
+    isEn && hasEnglishLibrary(library)
+      ? docHref(library.slug, 'en')
+      : docHref(library.slug, 'ja');
 
   return (
     <section id="libraries" className="section shell">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">03 / OPEN SOURCE</p>
-          <h2>
-            開発が、
-            <wbr />
-            少し快適になる道具。
-          </h2>
+          <p className="eyebrow">
+            {isEn ? '02 / OPEN SOURCE' : '03 / OPEN SOURCE'}
+          </p>
+          {isEn ? (
+            <h2>Tools that make development smoother.</h2>
+          ) : (
+            <h2>
+              開発が、
+              <wbr />
+              少し快適になる道具。
+            </h2>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-5">
-          <p>自分のためにつくったものを、誰かにも使えるかたちで。</p>
-          <a className="text-link" href={docsIndexHref}>
-            ライブラリ一覧（全{libraries.length}件） →
+          <p>
+            {isEn
+              ? 'Built for my own workflows, packaged cleanly for others.'
+              : '自分のためにつくったものを、誰かにも使えるかたちで。'}
+          </p>
+          <a className="text-link" href={docsHref}>
+            {isEn
+              ? `All libraries (${libraries.length}) →`
+              : `ライブラリ一覧（全${libraries.length}件） →`}
           </a>
         </div>
       </div>
 
       <div className="library-grid">
-        {featuredLibraries.map((library) => {
-          const registryLink = getLibraryRegistryLink(library.npmUrl);
+        {featuredLibraries.map((rawLibrary) => {
+          const library = localizeLibrary(rawLibrary, locale);
+          const registryLink = getLibraryRegistryLink(library.npmUrl, locale);
+          const href = resolveDocHref(rawLibrary);
+          const isFallbackJa = isEn && !hasEnglishLibrary(rawLibrary);
           return (
             <article className="library-card" key={library.id}>
               <div className="flex items-center justify-between gap-4">
@@ -570,7 +702,7 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
               </div>
 
               <h3>
-                <a href={docHref(library.slug)}>{library.name}</a>
+                <a href={href}>{library.name}</a>
               </h3>
               <p>{library.description}</p>
 
@@ -580,7 +712,11 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
                   type="button"
                   className="copy-btn"
                   data-copy={library.command}
-                  aria-label={`${library.name}のインストールコマンドをコピー`}
+                  aria-label={
+                    isEn
+                      ? `Copy install command for ${library.name}`
+                      : `${library.name}のインストールコマンドをコピー`
+                  }
                 >
                   <svg
                     className="copy-icon"
@@ -607,12 +743,18 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
                   >
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
-                  <span className="copy-label">コピー</span>
+                  <span className="copy-label">{isEn ? 'Copy' : 'コピー'}</span>
                 </button>
               </div>
 
               <div className="card-links">
-                <a href={docHref(library.slug)}>導入ガイド →</a>
+                <a href={href}>
+                  {isEn
+                    ? isFallbackJa
+                      ? 'Docs (JA) →'
+                      : 'Docs →'
+                    : '導入ガイド →'}
+                </a>
                 <a
                   href={library.repoUrl}
                   target="_blank"
@@ -637,8 +779,10 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
 
       {libraries.length > featuredLibraries.length && (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-          <a className="button outline" href={docsIndexHref}>
-            すべてのライブラリを見る（全{libraries.length}件）{' '}
+          <a className="button outline" href={docsHref}>
+            {isEn
+              ? `View all libraries (${libraries.length})`
+              : `すべてのライブラリを見る（全${libraries.length}件）`}{' '}
             <span aria-hidden="true">→</span>
           </a>
         </div>
@@ -648,27 +792,36 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
         <div className="docs-banner">
           <div>
             <p className="eyebrow">GET STARTED</p>
-            <h3>
-              「使ってみよう」を、
-              <wbr />
-              ここから。
-            </h3>
+            {isEn ? (
+              <h3>Start building right away.</h3>
+            ) : (
+              <h3>
+                「使ってみよう」を、
+                <wbr />
+                ここから。
+              </h3>
+            )}
             <p>
-              インストールから最初の一歩まで、日本語の導入ガイドで解説しています。
+              {isEn
+                ? 'Guides covering installation through first-step workflows and API references.'
+                : 'インストールから最初の一歩まで、日本語の導入ガイドで解説しています。'}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <a className="button primary" href={docsIndexHref}>
-              すべての導入ガイドを見る（全{libraries.length}件）{' '}
+            <a className="button primary" href={docsHref}>
+              {isEn
+                ? `Browse all docs (${libraries.length})`
+                : `すべての導入ガイドを見る（全${libraries.length}件）`}{' '}
               <span aria-hidden="true">→</span>
             </a>
             {bannerLibraries.map((library) => (
               <a
                 key={library.id}
                 className="button outline"
-                href={docHref(library.slug)}
+                href={resolveDocHref(library)}
               >
-                {library.name} の導入ガイド <span aria-hidden="true">→</span>
+                {isEn ? `${library.name} Docs` : `${library.name} の導入ガイド`}{' '}
+                <span aria-hidden="true">→</span>
               </a>
             ))}
           </div>
@@ -681,89 +834,190 @@ export function Libraries({ libraries }: { libraries: Library[] }) {
 export function About({
   projects = [],
   libraries = [],
+  locale = 'ja',
 }: {
   projects?: Project[];
   libraries?: Library[];
+  locale?: Locale;
 }) {
+  const isEn = locale === 'en';
+  const docsHref = getDocsIndexHref(locale);
+  const resolveDocHref = (library: Library) =>
+    isEn && hasEnglishLibrary(library)
+      ? docHref(library.slug, 'en')
+      : docHref(library.slug, 'ja');
+  const resolveProjHref = (project: Project) =>
+    isEn && hasEnglishProject(project)
+      ? projectDetailHref(project, 'en')
+      : projectDetailHref(project, 'ja');
+
   return (
     <section id="about" className="about-section">
       <div className="shell about-grid">
         <div>
           <p className="eyebrow">BEHIND THE CODE</p>
-          <h2>
-            つくる人も、
-            <br />
-            学びの途中です。
-          </h2>
+          {isEn ? (
+            <h2>
+              Always building,
+              <br />
+              always learning.
+            </h2>
+          ) : (
+            <h2>
+              つくる人も、
+              <br />
+              学びの途中です。
+            </h2>
+          )}
         </div>
 
         <div>
-          <p>{site.about}</p>
+          <p>{siteMeta[locale].about}</p>
           <p className="mt-4">
-            実際に自分で使いながら試行錯誤し、得られた知見をOSSや技術記事として公開する循環を大切にしています。
+            {isEn
+              ? 'I believe in dogfooding what I build and sharing the resulting insights openly as OSS packages and technical writing.'
+              : '実際に自分で使いながら試行錯誤し、得られた知見をOSSや技術記事として公開する循環を大切にしています。'}
           </p>
 
           <dl className="about-highlights">
             {libraries.length > 0 && (
               <div>
-                <dt>開発者向けOSS・ライブラリの提供</dt>
-                <dd>
-                  日々の開発体験を改善するツールやライブラリを設計し、
-                  {libraries.slice(0, 3).map((lib, index) => (
-                    <span key={lib.id}>
-                      {index > 0 && '・'}
-                      <a href={docHref(lib.slug)}>{lib.name}</a>
-                    </span>
-                  ))}
-                  {libraries.length > 3 ? (
-                    <>
-                      {' '}
-                      ほか
-                      <a href={docsIndexHref}>
-                        全{libraries.length}件のOSSライブラリ
-                      </a>
-                    </>
-                  ) : (
-                    ' として公開しています。'
-                  )}
-                  {libraries.length > 3 && 'を公開しています。'}
-                </dd>
+                <dt>
+                  {isEn
+                    ? 'Open-source developer libraries'
+                    : '開発者向けOSS・ライブラリの提供'}
+                </dt>
+                {isEn ? (
+                  <dd>
+                    Designing packages to improve daily developer experience,
+                    including{' '}
+                    {libraries.slice(0, 3).map((lib, index) => (
+                      <span key={lib.id}>
+                        {index > 0 && ', '}
+                        <a href={resolveDocHref(lib)}>{lib.name}</a>
+                      </span>
+                    ))}
+                    {libraries.length > 3 ? (
+                      <>
+                        {' '}
+                        and{' '}
+                        <a href={docsHref}>
+                          {libraries.length} open-source libraries in total
+                        </a>
+                        .
+                      </>
+                    ) : (
+                      '.'
+                    )}
+                  </dd>
+                ) : (
+                  <dd>
+                    日々の開発体験を改善するツールやライブラリを設計し、
+                    {libraries.slice(0, 3).map((lib, index) => (
+                      <span key={lib.id}>
+                        {index > 0 && '・'}
+                        <a href={docHref(lib.slug)}>{lib.name}</a>
+                      </span>
+                    ))}
+                    {libraries.length > 3 ? (
+                      <>
+                        {' '}
+                        ほか
+                        <a href={docsHref}>
+                          全{libraries.length}件のOSSライブラリ
+                        </a>
+                      </>
+                    ) : (
+                      ' として公開しています。'
+                    )}
+                    {libraries.length > 3 && 'を公開しています。'}
+                  </dd>
+                )}
               </div>
             )}
             {projects.length > 0 && (
               <div>
-                <dt>日常の不便を解消するアプリケーション開発</dt>
-                <dd>
-                  安全性と使いやすさの両立を意識しながら、
-                  {projects
-                    .filter((proj) => !proj.librarySlug)
-                    .map((proj, index) => {
-                      const shortName =
-                        proj.name.split(/\s+[-—–]\s+/)[0]?.trim() || proj.name;
-                      return (
-                        <span key={proj.id}>
-                          {index > 0 && '・'}
-                          <a href={projectDetailHref(proj)}>{shortName}</a>
-                        </span>
-                      );
-                    })}{' '}
-                  などの個人開発に取り組んでいます。
-                </dd>
+                <dt>
+                  {isEn
+                    ? 'Apps solving everyday friction'
+                    : '日常の不便を解消するアプリケーション開発'}
+                </dt>
+                {isEn ? (
+                  <dd>
+                    Building personal projects that balance security and
+                    usability, such as{' '}
+                    {projects
+                      .filter((proj) => !proj.librarySlug)
+                      .map((proj, index) => {
+                        const shortName =
+                          proj.name.split(/\s+[-—–]\s+/)[0]?.trim() ||
+                          proj.name;
+                        return (
+                          <span key={proj.id}>
+                            {index > 0 && ', '}
+                            <a href={resolveProjHref(proj)}>{shortName}</a>
+                          </span>
+                        );
+                      })}
+                    .
+                  </dd>
+                ) : (
+                  <dd>
+                    安全性と使いやすさの両立を意識しながら、
+                    {projects
+                      .filter((proj) => !proj.librarySlug)
+                      .map((proj, index) => {
+                        const shortName =
+                          proj.name.split(/\s+[-—–]\s+/)[0]?.trim() ||
+                          proj.name;
+                        return (
+                          <span key={proj.id}>
+                            {index > 0 && '・'}
+                            <a href={projectDetailHref(proj)}>{shortName}</a>
+                          </span>
+                        );
+                      })}{' '}
+                    などの個人開発に取り組んでいます。
+                  </dd>
+                )}
               </div>
             )}
             <div>
-              <dt>活動サマリー・連絡先</dt>
-              <dd>
-                GitHub・Zenn・Qiita のアウトプットを集約した自動ポートフォリオは{' '}
-                <a href={site.lapras} target="_blank" rel="noopener noreferrer">
-                  LAPRAS ↗
-                </a>
-                、ご連絡や日々の発信は X（旧Twitter）の{' '}
-                <a href={site.x} target="_blank" rel="noopener noreferrer">
-                  {site.xHandle} ↗
-                </a>{' '}
-                からご覧いただけます。
-              </dd>
+              <dt>{isEn ? 'Activity & Contact' : '活動サマリー・連絡先'}</dt>
+              {isEn ? (
+                <dd>
+                  Find aggregated GitHub, Zenn, and Qiita activity on{' '}
+                  <a
+                    href={site.lapras}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    LAPRAS ↗
+                  </a>
+                  , or reach out on X at{' '}
+                  <a href={site.x} target="_blank" rel="noopener noreferrer">
+                    {site.xHandle} ↗
+                  </a>
+                  .
+                </dd>
+              ) : (
+                <dd>
+                  GitHub・Zenn・Qiita
+                  のアウトプットを集約した自動ポートフォリオは{' '}
+                  <a
+                    href={site.lapras}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    LAPRAS ↗
+                  </a>
+                  、ご連絡や日々の発信は X（旧Twitter）の{' '}
+                  <a href={site.x} target="_blank" rel="noopener noreferrer">
+                    {site.xHandle} ↗
+                  </a>{' '}
+                  からご覧いただけます。
+                </dd>
+              )}
             </div>
           </dl>
 

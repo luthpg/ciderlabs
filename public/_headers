@@ -4,6 +4,9 @@
 /search.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/en/search.json
+  Cache-Control: public, max-age=0, must-revalidate
+
 /reactions.json
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -19,7 +22,13 @@
 /docs/*.md
   Cache-Control: public, max-age=0, must-revalidate
 
+/en/docs/*.md
+  Cache-Control: public, max-age=0, must-revalidate
+
 /projects/*.md
+  Cache-Control: public, max-age=0, must-revalidate
+
+/en/projects/*.md
   Cache-Control: public, max-age=0, must-revalidate
 
 /articles/*.md

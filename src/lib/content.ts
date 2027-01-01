@@ -10,10 +10,16 @@ export type {
   SiteContent,
 } from './schema.server';
 
+import type { Locale } from '../i18n/ui';
 import type { Article, Library, Project } from './schema.server';
 
+export type { Locale };
+
 export const docsIndexHref = '/docs/';
-export const docHref = (slug: string) => `/docs/${slug}/`;
+export const getDocsIndexHref = (locale: Locale = 'ja') =>
+  locale === 'en' ? '/en/docs/' : '/docs/';
+export const docHref = (slug: string, locale: Locale = 'ja') =>
+  locale === 'en' ? `/en/docs/${slug}/` : `/docs/${slug}/`;
 
 export interface LibraryRegistryLink {
   href: string;
@@ -23,6 +29,7 @@ export interface LibraryRegistryLink {
 
 export const getLibraryRegistryLink = (
   rawUrl?: string,
+  locale: Locale = 'ja',
 ): LibraryRegistryLink | undefined => {
   const trimmed = rawUrl?.trim();
   if (!trimmed) return undefined;
@@ -35,7 +42,7 @@ export const getLibraryRegistryLink = (
       return {
         href: trimmed,
         shortLabel: 'npm',
-        buttonLabel: 'npm パッケージを見る',
+        buttonLabel: locale === 'en' ? 'View on npm' : 'npm パッケージを見る',
       };
     }
 
@@ -43,7 +50,7 @@ export const getLibraryRegistryLink = (
       return {
         href: trimmed,
         shortLabel: 'skills.sh',
-        buttonLabel: 'skills.sh で見る',
+        buttonLabel: locale === 'en' ? 'View on skills.sh' : 'skills.sh で見る',
       };
     }
 
@@ -51,21 +58,25 @@ export const getLibraryRegistryLink = (
       return {
         href: trimmed,
         shortLabel: 'Marketplace',
-        buttonLabel: 'GitHub Marketplace で見る',
+        buttonLabel:
+          locale === 'en'
+            ? 'View on GitHub Marketplace'
+            : 'GitHub Marketplace で見る',
       };
     }
 
     return {
       href: trimmed,
       shortLabel: host,
-      buttonLabel: `${host} で見る`,
+      buttonLabel: locale === 'en' ? `View on ${host}` : `${host} で見る`,
     };
   } catch {
     return undefined;
   }
 };
 
-const DRAFT_MARKDOWN_PATTERN = /(?:記載予定|準備中|執筆中|TODO|TBD|WIP)/i;
+const DRAFT_MARKDOWN_PATTERN =
+  /(?:記載予定|準備中|執筆中)|\b(?:TODO|TBD|WIP)\b/i;
 
 export const getValidProjectMarkdown = (
   markdown?: string,
@@ -125,11 +136,45 @@ export const projectSlug = (project: Project): string => {
   );
 };
 
-export const projectDetailHref = (project: Project) =>
-  `/projects/${projectSlug(project)}/`;
+export const projectDetailHref = (project: Project, locale: Locale = 'ja') =>
+  locale === 'en'
+    ? `/en/projects/${projectSlug(project)}/`
+    : `/projects/${projectSlug(project)}/`;
 
-export const projectHref = (project: Project) =>
-  project.librarySlug ? docHref(project.librarySlug) : (project.url ?? '#');
+export const projectHref = (project: Project, locale: Locale = 'ja') =>
+  project.librarySlug
+    ? docHref(project.librarySlug, locale)
+    : (project.url ?? '#');
+
+export const hasEnglishLibrary = (library: Library): boolean =>
+  Boolean(library.descriptionEn?.trim() && library.markdownEn?.trim());
+
+export const hasEnglishProject = (project: Project): boolean => {
+  if (!project.descriptionEn?.trim()) return false;
+  const hasJaMarkdown = Boolean(getValidProjectMarkdown(project.markdown));
+  if (!hasJaMarkdown) return true;
+  return Boolean(getValidProjectMarkdown(project.markdownEn));
+};
+
+export const localizeLibrary = (library: Library, locale: Locale): Library => {
+  if (locale === 'ja') return library;
+  return {
+    ...library,
+    category: library.categoryEn ?? library.category,
+    description: library.descriptionEn ?? library.description,
+    markdown: library.markdownEn ?? library.markdown,
+  };
+};
+
+export const localizeProject = (project: Project, locale: Locale): Project => {
+  if (locale === 'ja') return project;
+  return {
+    ...project,
+    category: project.categoryEn ?? project.category,
+    description: project.descriptionEn ?? project.description,
+    markdown: project.markdownEn ?? project.markdown,
+  };
+};
 
 const GREETING_PATTERN =
   /^(?:(?:[^\s、，。！!]{1,20}(?:の皆さん|のみなさん|の方)[、，\s]*)?(?:こんにちは|はじめまして|どうも)[、，！!。📝🦔👋\s]*(?:[^\s、，。！!]{1,20}です[。！!📝🦔👋\s]*)?)+/u;
@@ -286,10 +331,17 @@ export const getLatestReactionDate = (articles: Article[]): string | null => {
 export const normalize = (value: string) =>
   value.normalize('NFKC').toLocaleLowerCase('ja-JP');
 
-export const formatDate = (date: string) =>
-  new Intl.DateTimeFormat('ja-JP', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(date));
+export const formatDate = (date: string, locale: Locale = 'ja') =>
+  locale === 'en'
+    ? new Intl.DateTimeFormat('en-US', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(new Date(date))
+    : new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(date));

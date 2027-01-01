@@ -3,19 +3,32 @@ import {
   buildLibrarySearchText,
   docHref,
   getLibraryRegistryLink,
+  hasEnglishLibrary,
   type Library,
+  type Locale,
+  localizeLibrary,
   normalize,
 } from '../lib/content';
 
-export default function LibraryList({ libraries }: { libraries: Library[] }) {
+export default function LibraryList({
+  libraries,
+  locale = 'ja',
+}: {
+  libraries: Library[];
+  locale?: Locale;
+}) {
+  const isEn = locale === 'en';
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  const categories = [...new Set(libraries.map((library) => library.category))];
+  const displayLibraries = libraries.map((lib) => localizeLibrary(lib, locale));
+  const categories = [
+    ...new Set(displayLibraries.map((library) => library.category)),
+  ];
 
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
 
-  const filtered = libraries.filter((library) => {
+  const filtered = displayLibraries.filter((library) => {
     if (activeCategory !== null && library.category !== activeCategory) {
       return false;
     }
@@ -32,13 +45,17 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
   });
 
   const hasFilter = activeCategory !== null || query.trim().length > 0;
+  const resolveDocHref = (library: Library) =>
+    isEn && hasEnglishLibrary(library)
+      ? docHref(library.slug, 'en')
+      : docHref(library.slug, 'ja');
 
   return (
     <>
       <div className="filters-bar">
         <div className="mb-4 max-w-md">
           <label className="sr-only" htmlFor="library-filter-search">
-            ライブラリを検索
+            {isEn ? 'Search libraries' : 'ライブラリを検索'}
           </label>
           <input
             id="library-filter-search"
@@ -46,18 +63,27 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
             className="w-full rounded-lg border border-line bg-card px-4 py-2.5 text-sm text-ink placeholder:text-muted"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="パッケージ名・用途・キーワードで検索（例: GAS, Vite, Vitest）"
+            placeholder={
+              isEn
+                ? 'Search by package name, purpose, or keyword (e.g. GAS, Vite, Vitest)'
+                : 'パッケージ名・用途・キーワードで検索（例: GAS, Vite, Vitest）'
+            }
             autoComplete="off"
           />
         </div>
 
         {/* biome-ignore lint/a11y/useSemanticElements: 非フォーム要素のグループ化のため role="group" を使用 */}
-        <div role="group" className="filters" aria-label="ライブラリのカテゴリ">
+        <div
+          role="group"
+          className="filters"
+          aria-label={isEn ? 'Library categories' : 'ライブラリのカテゴリ'}
+        >
           {[null, ...categories].map((category) => {
             const count =
               category === null
-                ? libraries.length
-                : libraries.filter((lib) => lib.category === category).length;
+                ? displayLibraries.length
+                : displayLibraries.filter((lib) => lib.category === category)
+                    .length;
 
             return (
               <button
@@ -67,7 +93,9 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
                 onClick={() => setActiveCategory(category)}
               >
                 {category === null
-                  ? `すべて (${count})`
+                  ? isEn
+                    ? `All (${count})`
+                    : `すべて (${count})`
                   : `${category} (${count})`}
               </button>
             );
@@ -77,22 +105,45 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
         <div className="filters-meta">
           <p className="filters-status" role="status">
             {!hasFilter ? (
-              <span>全{filtered.length}件を表示中</span>
+              <span>
+                {isEn
+                  ? `Showing all ${filtered.length} libraries`
+                  : `全${filtered.length}件を表示中`}
+              </span>
             ) : (
               <>
                 <span>
-                  {activeCategory !== null && (
+                  {isEn ? (
                     <>
-                      カテゴリ「<strong>{activeCategory}</strong>」
+                      {activeCategory !== null && (
+                        <>
+                          Category: <strong>{activeCategory}</strong>
+                        </>
+                      )}
+                      {activeCategory !== null && query.trim() && ' · '}
+                      {query.trim() && (
+                        <>
+                          Keyword: <strong>{query.trim()}</strong>
+                        </>
+                      )}
+                      {` — ${filtered.length} found`}
+                    </>
+                  ) : (
+                    <>
+                      {activeCategory !== null && (
+                        <>
+                          カテゴリ「<strong>{activeCategory}</strong>」
+                        </>
+                      )}
+                      {activeCategory !== null && query.trim() && ' · '}
+                      {query.trim() && (
+                        <>
+                          キーワード「<strong>{query.trim()}</strong>」
+                        </>
+                      )}
+                      のライブラリ {filtered.length}件
                     </>
                   )}
-                  {activeCategory !== null && query.trim() && ' · '}
-                  {query.trim() && (
-                    <>
-                      キーワード「<strong>{query.trim()}</strong>」
-                    </>
-                  )}
-                  のライブラリ {filtered.length}件
                 </span>
                 <button
                   type="button"
@@ -102,7 +153,7 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
                     setQuery('');
                   }}
                 >
-                  絞り込みを解除
+                  {isEn ? 'Reset filters' : '絞り込みを解除'}
                 </button>
               </>
             )}
@@ -112,7 +163,9 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
 
       <div className="library-grid">
         {filtered.map((library) => {
-          const registryLink = getLibraryRegistryLink(library.npmUrl);
+          const registryLink = getLibraryRegistryLink(library.npmUrl, locale);
+          const href = resolveDocHref(library);
+          const isFallbackJa = isEn && !hasEnglishLibrary(library);
           return (
             <article className="library-card" key={library.id}>
               <div className="flex items-center justify-between gap-4">
@@ -123,7 +176,7 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
               </div>
 
               <h3>
-                <a href={docHref(library.slug)}>{library.name}</a>
+                <a href={href}>{library.name}</a>
               </h3>
               <p>{library.description}</p>
 
@@ -133,7 +186,11 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
                   type="button"
                   className="copy-btn"
                   data-copy={library.command}
-                  aria-label={`${library.name}のインストールコマンドをコピー`}
+                  aria-label={
+                    isEn
+                      ? `Copy install command for ${library.name}`
+                      : `${library.name}のインストールコマンドをコピー`
+                  }
                 >
                   <svg
                     className="copy-icon"
@@ -160,12 +217,18 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
                   >
                     <path d="M20 6 9 17l-5-5" />
                   </svg>
-                  <span className="copy-label">コピー</span>
+                  <span className="copy-label">{isEn ? 'Copy' : 'コピー'}</span>
                 </button>
               </div>
 
               <div className="card-links">
-                <a href={docHref(library.slug)}>導入ガイド →</a>
+                <a href={href}>
+                  {isEn
+                    ? isFallbackJa
+                      ? 'Docs (JA) →'
+                      : 'Docs →'
+                    : '導入ガイド →'}
+                </a>
                 <a
                   href={library.repoUrl}
                   target="_blank"
@@ -189,7 +252,11 @@ export default function LibraryList({ libraries }: { libraries: Library[] }) {
       </div>
 
       {!filtered.length && (
-        <p className="py-8">該当するライブラリはありません。</p>
+        <p className="py-8">
+          {isEn
+            ? 'No matching libraries found.'
+            : '該当するライブラリはありません。'}
+        </p>
       )}
     </>
   );

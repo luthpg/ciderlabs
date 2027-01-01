@@ -1,0 +1,240 @@
+---
+import type { GetStaticPaths } from 'astro';
+import 'zenn-content-css/lib/index.css';
+import CopyMarkdownButton from '../../../components/CopyMarkdownButton.astro';
+import { ProjectVisual } from '../../../components/HomeSections';
+import ShareButton from '../../../components/ShareButton.astro';
+import TableOfContents from '../../../components/TableOfContents.astro';
+import { site } from '../../../config/site';
+import Base from '../../../layouts/Base.astro';
+import { getContent } from '../../../lib/cms.server';
+import {
+  docHref,
+  getValidProjectMarkdown,
+  hasEnglishLibrary,
+  hasEnglishProject,
+  localizeProject,
+  type Project,
+  projectDetailHref,
+  projectSlug,
+} from '../../../lib/content';
+import {
+  renderMarkdown,
+  sanitizeMarkdownForCopy,
+} from '../../../lib/markdown.server';
+
+export const getStaticPaths = (async () => {
+  const { projects } = await getContent();
+
+  return projects.filter(hasEnglishProject).map((project) => ({
+    params: { slug: projectSlug(project) },
+    props: { project },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  project: Project;
+}
+
+const { project: rawProject } = Astro.props;
+const project = localizeProject(rawProject, 'en');
+const slug = projectSlug(project);
+const { projects, libraries } = await getContent();
+const enProjects = projects.filter(hasEnglishProject);
+const validMarkdown = getValidProjectMarkdown(project.markdown);
+const rendered = validMarkdown
+  ? await renderMarkdown(validMarkdown, { locale: 'en' })
+  : null;
+const copyMarkdown = validMarkdown
+  ? sanitizeMarkdownForCopy(validMarkdown, {
+      title: project.name,
+    })
+  : '';
+const linkedLib = project.librarySlug
+  ? libraries.find((lib) => lib.slug === project.librarySlug)
+  : undefined;
+const linkedDocHasEn = linkedLib ? hasEnglishLibrary(linkedLib) : false;
+const linkedDocHref = project.librarySlug
+  ? docHref(project.librarySlug, linkedDocHasEn ? 'en' : 'ja')
+  : undefined;
+---
+
+<Base
+  locale="en"
+  alternateHref={projectDetailHref(project, 'ja')}
+  title={`${project.name} | ${site.name}`}
+  description={project.description}
+  ogImage={`/og/projects/${slug}.png`}
+>
+  <Fragment slot="head">
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={new URL(`/en/projects/${slug}.md`, Astro.site)}
+    />
+    {
+      rendered?.hasEmbeds && (
+        <script
+          is:inline
+          src="https://embed.zenn.studio/js/listen-embed-event.js"
+        ></script>
+      )
+    }
+  </Fragment>
+
+  <div class="shell docs-layout">
+    <aside class="docs-sidebar">
+      <a class="back-link" href="/en/#projects">← All projects</a>
+      <p class="eyebrow">PROJECTS</p>
+
+      <nav aria-label="Projects">
+        {
+          enProjects.map((item) => (
+            <a
+              href={projectDetailHref(item, 'en')}
+              aria-current={item.id === project.id ? 'page' : undefined}
+            >
+              {item.name.split(/\s+[-—–]\s+/)[0]?.trim() || item.name}
+            </a>
+          ))
+        }
+      </nav>
+    </aside>
+
+    <article class="docs-article">
+      <div class="mb-4 lg:hidden">
+        <a class="back-link" href="/en/#projects">← Back to projects</a>
+      </div>
+
+      {
+        enProjects.length > 1 && (
+          <details class="mobile-subnav">
+            <summary>Other projects ({enProjects.length})</summary>
+            <nav aria-label="Projects (mobile)">
+              {enProjects.map((item) => (
+                <a
+                  href={projectDetailHref(item, 'en')}
+                  aria-current={item.id === project.id ? 'page' : undefined}
+                >
+                  {item.name.split(/\s+[-—–]\s+/)[0]?.trim() || item.name}
+                </a>
+              ))}
+            </nav>
+          </details>
+        )
+      }
+
+      <header class="docs-title">
+        <p class="eyebrow">{project.category} / OVERVIEW</p>
+        <h1>{project.name}</h1>
+        <p class="lead whitespace-pre-line">{project.description}</p>
+
+        {
+          project.tags.length > 0 && (
+            <div class="tags mt-4">
+              {project.tags.map((tag) => (
+                <span>{tag}</span>
+              ))}
+            </div>
+          )
+        }
+
+        <div class="mt-6 flex flex-wrap gap-3">
+          {
+            project.url && (
+              <a
+                class="button primary"
+                href={project.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Open site <span aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+          {
+            project.repoUrl && (
+              <a
+                class="button outline"
+                href={project.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub repository <span aria-hidden="true">↗</span>
+              </a>
+            )
+          }
+          {
+            linkedDocHref && (
+              <a
+                class={`button ${project.url ? 'outline' : 'primary'}`}
+                href={linkedDocHref}
+              >
+                {linkedDocHasEn ? 'Read documentation' : 'Read documentation (JA)'}{' '}
+                <span aria-hidden="true">→</span>
+              </a>
+            )
+          }
+          <ShareButton
+            locale="en"
+            title={project.name}
+            text={project.description}
+          />
+          {
+            validMarkdown && (
+              <CopyMarkdownButton locale="en" markdown={copyMarkdown} />
+            )
+          }
+        </div>
+      </header>
+
+      <div class="project-detail-visual mb-10 overflow-hidden rounded-2xl border border-line">
+        <ProjectVisual project={project} large />
+      </div>
+
+      <TableOfContents
+        locale="en"
+        headings={rendered?.headings ?? []}
+        variant="mobile"
+        layout="docs"
+      />
+
+      {
+        rendered ? (
+          <div class="znc doc-content mb-12" set:html={rendered.html} />
+        ) : (
+          <section class="project-section mb-12">
+            <h2>Project Overview</h2>
+            <p class="whitespace-pre-line">{project.description}</p>
+            {linkedDocHref && (
+              <p class="mt-4">
+                See the{' '}
+                <a class="text-link" href={linkedDocHref}>
+                  {linkedDocHasEn ? 'documentation →' : 'documentation (JA) →'}
+                </a>{' '}
+                for installation and usage details.
+              </p>
+            )}
+          </section>
+        )
+      }
+    </article>
+
+    <TableOfContents
+      locale="en"
+      headings={rendered?.headings ?? []}
+      variant="desktop"
+      layout="docs"
+    />
+  </div>
+
+  {
+    rendered?.hasMath && (
+      <script>
+        if (document.querySelector('embed-katex')) {
+          import('zenn-embed-elements');
+        }
+      </script>
+    )
+  }
+</Base>

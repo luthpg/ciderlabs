@@ -6,14 +6,22 @@ const shareButtonTimers = new WeakMap<
 >();
 
 async function copyUrlFallback(url: string, button: HTMLButtonElement) {
+  const isEn = document.documentElement.lang === 'en';
   const label = button.querySelector<HTMLElement>('.share-label');
   const defaultLabel =
-    button.dataset.defaultLabel ?? label?.textContent ?? '共有';
-  const copiedLabel = button.dataset.copiedLabel ?? 'URLをコピーしました';
+    button.dataset.defaultLabel ??
+    label?.textContent ??
+    (isEn ? 'Share' : '共有');
+  const copiedLabel =
+    button.dataset.copiedLabel ?? (isEn ? 'URL copied' : 'URLをコピーしました');
 
   try {
     await navigator.clipboard.writeText(url);
-    showToast('ページURLをクリップボードにコピーしました');
+    showToast(
+      isEn
+        ? 'Page URL copied to clipboard'
+        : 'ページURLをクリップボードにコピーしました',
+    );
 
     button.dataset.shared = 'true';
     if (label != null) {
@@ -33,7 +41,7 @@ async function copyUrlFallback(url: string, button: HTMLButtonElement) {
     }, 2000);
     shareButtonTimers.set(button, nextTimer);
   } catch {
-    showToast('URLをコピーできませんでした。');
+    showToast(isEn ? 'Failed to copy URL.' : 'URLをコピーできませんでした。');
   }
 }
 

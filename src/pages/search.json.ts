@@ -18,18 +18,21 @@ export const GET: APIRoute = async () => {
       title: project.name,
       href: projectDetailHref(project),
       kind: 'つくったもの',
+      type: 'project' as const,
       keywords: `${project.description} ${project.category} ${project.tags.join(' ')}`,
     })),
     ...libraries.map((library) => ({
       title: library.name,
       href: docHref(library.slug),
       kind: 'ドキュメント',
+      type: 'docs' as const,
       keywords: buildLibrarySearchText(library),
     })),
     ...articles.map((article) => ({
       title: article.title,
       href: article.url,
       kind: '技術記事',
+      type: 'article' as const,
       keywords: `${cleanExcerpt(article.description, Number.POSITIVE_INFINITY)} ${normalizeTags(article.tags).join(' ')}`,
     })),
   ];

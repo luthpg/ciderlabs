@@ -1,10 +1,17 @@
 ---
+import { type Locale, uiText } from '../i18n/ui';
+
 interface Props {
   markdown: string;
   label?: string;
+  locale?: Locale;
 }
 
-const { markdown, label = 'Markdownでコピー' } = Astro.props;
+const {
+  markdown,
+  locale = 'ja',
+  label = uiText[locale].copyMarkdownLabel,
+} = Astro.props;
 const cleaned = markdown.trim();
 ---
 
@@ -15,8 +22,8 @@ const cleaned = markdown.trim();
       class="copy-markdown-btn"
       data-copy={cleaned}
       data-default-label={label}
-      data-copied-label="コピー済み"
-      aria-label="ページ本文をMarkdown形式でコピー"
+      data-copied-label={uiText[locale].copiedLabel}
+      aria-label={uiText[locale].copyMarkdownAriaLabel}
     >
       <svg
         class="copy-icon"

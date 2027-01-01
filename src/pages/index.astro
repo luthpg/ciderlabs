@@ -8,7 +8,7 @@ import { getContent } from '../lib/cms.server';
 const content = await getContent();
 ---
 
-<Base>
+<Base alternateHref="/en/">
   <Hero counts={content} />
   <Projects projects={content.projects} />
 

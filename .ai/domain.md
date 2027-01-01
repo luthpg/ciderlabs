@@ -6,8 +6,8 @@
 
 | エンティティ       | ソース                        | 検証・構築箇所                                          | 主な出力ページ                                                  |
 | :----------------- | :---------------------------- | :------------------------------------------------------ | :-------------------------------------------------------------- |
-| `Project`          | microCMS `projects`           | `src/lib/schema.server.ts`, `src/lib/cms.server.ts`     | `/#projects`, `/projects/[slug]/`, `/og/projects/[slug].png`    |
-| `Library`          | microCMS `libraries`          | `src/lib/schema.server.ts`, `src/lib/cms.server.ts`     | `/#libraries`, `/docs/`, `/docs/[slug]/`, `/og/docs/[slug].png` |
+| `Project`          | microCMS `projects`           | `src/lib/schema.server.ts`, `src/lib/cms.server.ts`     | `/#projects`, `/projects/[slug]/`, `/en/projects/[slug]/`, `/og/projects/[slug].png`    |
+| `Library`          | microCMS `libraries`          | `src/lib/schema.server.ts`, `src/lib/cms.server.ts`     | `/#libraries`, `/docs/`, `/docs/[slug]/`, `/en/docs/`, `/en/docs/[slug]/`, `/og/docs/[slug].png` |
 | `Article`          | 外部記事リポジトリ            | `scripts/source-index.ts`, `src/lib/articles.server.ts` | `/#writing`, `/articles/`                                       |
 | `ArticleDocument`  | `Article` + 変換済み本文      | `scripts/articles.ts`, `.generated/articles.json`       | `/articles/[slug]/`, `/og/articles/[slug].png`                  |
 | `ReactionSnapshot` | Zenn / Qiita API + キャッシュ | `scripts/reactions.ts`, `public/reactions.json`         | `Reactions.tsx`（記事一覧・記事詳細）                           |
@@ -33,7 +33,12 @@
   - `repoUrl` 未設定 → `https://github.com/luthpg/<slug>`
   - `npmUrl` 未設定 → `undefined`（未設定時は UI で配布先リンクを非表示。設定時は `npmjs.org` を `www.npmjs.com` へ正規化し、`src/lib/content.ts` の `getLibraryRegistryLink()` でドメインに応じたラベル（`npm` / `skills.sh` / `Marketplace` / ホスト名）を解決）
 - **`Project.visual`（12 種列挙）**: `poohma`, `webapp`, `browser`, `mobile`, `chat`, `api`, `terminal`, `code`, `dashboard`, `automation`, `extension`, `security`。microCMS は単一セレクトでも配列で返すため、`projectSchema` で単体・1 要素配列の両方を受理し文字列へ正規化する。
-- **`Project.markdown` の下書き除外**: `src/lib/content.ts` の `getValidProjectMarkdown()` は 120 文字未満かつ `記載予定|準備中|執筆中|TODO|TBD|WIP` を含む本文を無効（未設定扱い）とみなす。
+- **`Project.markdown` / `markdownEn` の下書き除外**: `src/lib/content.ts` の `getValidProjectMarkdown()` は 120 文字未満かつ `記載予定|準備中|執筆中|TODO|TBD|WIP` を含む本文を無効（未設定扱い）とみなす。
+- **多言語（英語）フィールドと公開判定（`Project` / `Library`）**:
+  - microCMS の `projects` / `libraries` に任意フィールド `categoryEn`・`descriptionEn`・`markdownEn`・`translationHash`・`translationStatus`（`auto` / `locked`、配列返却を単一値へ正規化）を同居させる。
+  - `hasEnglishLibrary()` は `descriptionEn` と `markdownEn` の両方がある場合のみ `/en/docs/[slug]/` および `/en/docs/[slug].md` を生成する。
+  - `hasEnglishProject()` は `descriptionEn` があり、かつ日本語本文 `markdown` が存在する場合は `markdownEn` も有効な場合のみ `/en/projects/[slug]/` および `/en/projects/[slug].md` を生成する。
+  - 未翻訳のアイテムは英語一覧上で日本語ページへフォールバックリンクし、`hreflang` は 1:1 対応ページが存在する場合のみ出力する。
 - **`Article` の公開判定（`scripts/source-index.ts`）**:
   1. `override.published ?? meta.published` が `false` なら除外。
   2. `publishedAt`（`override.publishedAt` 優先、次点で Zenn の `published_at` を `+09:00` 解釈）が未来日時（`> now`）なら除外。
@@ -42,4 +47,4 @@
 - **タグ正規化・関連スコア（`src/lib/content.ts`）**:
   - `normalizeTags()` はイベントタグ（`fes2025`, `contest2024`, 年号先頭等）を既定で除外し、`TAG_ALIASES`（例: `googleappsscript` → `GAS`）で表記統一する。
   - `findRelatedArticles()` は名称・slug 一致（+10 点）と共通タグ（+2 点）で 4 点以上を最大 3 件抽出する。
-- **日時表示**: `formatDate()` は `Asia/Tokyo`（`ja-JP`, `YYYY/MM/DD`）で統一し、`<time dateTime={...}>` を併用する。
+- **日時表示**: `formatDate()` は `Asia/Tokyo` 基準でロケール別表示（`ja`: `YYYY/MM/DD`、`en`: `MMM D, YYYY`）し、`<time dateTime={...}>` を併用する。

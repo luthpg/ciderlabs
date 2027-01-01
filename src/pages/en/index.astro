@@ -1,0 +1,22 @@
+---
+import { About, Hero, Libraries, Projects } from '../../components/HomeSections';
+import Base from '../../layouts/Base.astro';
+import { getContent } from '../../lib/cms.server';
+
+const content = await getContent();
+---
+
+<Base locale="en" alternateHref="/">
+  <Hero counts={content} locale="en" />
+  <Projects
+    projects={content.projects}
+    libraries={content.libraries}
+    locale="en"
+  />
+  <Libraries libraries={content.libraries} locale="en" />
+  <About
+    projects={content.projects}
+    libraries={content.libraries}
+    locale="en"
+  />
+</Base>

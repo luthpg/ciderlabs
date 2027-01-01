@@ -32,6 +32,16 @@ const tags = z
     ),
   ]);
 
+const translationStatusValue = z.enum(['auto', 'locked']);
+const translationStatus = z
+  .union([
+    translationStatusValue,
+    z.array(translationStatusValue).transform((values) => values[0]),
+  ])
+  .nullable()
+  .optional()
+  .transform((value) => value ?? undefined);
+
 const base = z.object({ id: text });
 
 const deriveLibrarySlug = (name: string): string =>
@@ -59,6 +69,11 @@ export const librarySchema = base
     npmUrl: optional(url),
     markdown: text,
     order: z.number().int(),
+    categoryEn: optional(text),
+    descriptionEn: optional(text),
+    markdownEn: optional(text),
+    translationHash: optional(text),
+    translationStatus,
   })
   .transform((lib) => {
     const resolvedSlug = slug.parse(lib.slug ?? deriveLibrarySlug(lib.name));
@@ -121,6 +136,11 @@ export const projectSchema = base
     librarySlug: optional(slug),
     markdown: optional(text),
     order: z.number().int(),
+    categoryEn: optional(text),
+    descriptionEn: optional(text),
+    markdownEn: optional(text),
+    translationHash: optional(text),
+    translationStatus,
   })
   .refine((project) => Boolean(project.url || project.librarySlug), {
     message: 'url または librarySlug が必要です',
@@ -217,6 +237,7 @@ export const articleDocumentSchema = articleSchema.extend({
   hasMath: z.boolean(),
 });
 
+export type TranslationStatus = z.infer<typeof translationStatusValue>;
 export type Library = z.infer<typeof librarySchema>;
 export type Project = z.infer<typeof projectSchema>;
 export type Article = z.infer<typeof articleSchema>;
@@ -232,9 +253,12 @@ export type SiteContent = {
   libraries: Library[];
 };
 
+export type SearchItemType = 'project' | 'docs' | 'article';
+
 export type SearchItem = {
   title: string;
   href: string;
   kind: string;
+  type?: SearchItemType;
   keywords: string;
 };
