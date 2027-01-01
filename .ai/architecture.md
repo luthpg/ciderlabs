@@ -7,12 +7,12 @@
 - **フレームワーク**: Astro 7（`output: 'static'`, `trailingSlash: 'always'`, `i18n: { defaultLocale: 'ja', locales: ['ja', 'en'], routing: { prefixDefaultLocale: false } }`）+ React 19 Islands（`@astrojs/react`）
 - **スタイリング**: Tailwind CSS v4（`@tailwindcss/vite`）+ `zenn-content-css`
 - **ホスティング**: Cloudflare Workers Static Assets（`wrangler.jsonc`、`dist/` 配信、`html_handling: 'force-trailing-slash'`、`not_found_handling: '404-page'`）
-- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/reactions.json`・`/rss.xml`・`/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/*.md`・`/en/{docs,projects}/*.md` を `must-revalidate` に設定
+- **静的アセットキャッシュ**: `public/_headers` で `/_astro/*`・`/article-assets/*` を immutable、`/search.json`・`/en/search.json`・`/reactions.json`・`/rss.xml`・`/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/*.md`・`/en/{docs,projects}/*.md` を `must-revalidate` に設定
 - **PWA**: `public/manifest.webmanifest` と `public/sw.js`（HTML は Network-First、同一オリジン静的アセットは Stale-While-Revalidate、開発モードでは登録しない）
 
 ## ビルド時データパイプライン
 
-実行時の外部 API 通信は最小限（クライアント側検索の `/search.json` 取得のみ）に抑え、外部データ取得と HTML/OGP 生成をすべてビルド時に完結させる。
+実行時の外部 API 通信は最小限（クライアント側検索の `/search.json`・`/en/search.json` 取得のみ）に抑え、外部データ取得と HTML/OGP 生成をすべてビルド時に完結させる。
 
 1. **記事同期フェーズ（`pnpm run content:sync` → `scripts/prepare.ts`）**
    - `scripts/source-index.ts`: 外部記事リポジトリ（`CONTENT_DIR` または `content-source`）の `site/config.json`・`site/overrides.json`・`articles/*.md`・`qiita/public/*.md` を Zod 検証し、公開済み記事インデックスを構築。
@@ -28,9 +28,10 @@
      - `/projects/[slug]/`・`/en/projects/[slug]/`（`src/pages/projects/`, `src/pages/en/projects/`）
      - `/404.html`（`src/pages/404.astro`）
    - 静的エンドポイント出力:
-     - `/search.json`（`src/pages/search.json.ts`）
+     - `/search.json`・`/en/search.json`（`src/pages/search.json.ts`, `src/pages/en/search.json.ts`）
      - `/rss.xml`（`src/pages/rss.xml.ts`）
-     - `/llms.txt`・`/llms-full.txt`・`/{docs,projects,articles}/[slug].md`・`/en/{docs,projects}/[slug].md`（`src/lib/llms.server.ts`、英語翻訳がある項目は英語を優先配信）
+     - `/llms.txt`・`/llms-full.txt`（`src/lib/llms.server.ts`、英語翻訳がある項目は英語を優先配信）
+     - `/{docs,projects,articles}/[slug].md`（日本語 Markdown）・`/en/{docs,projects}/[slug].md`（英語版がある項目の英語 Markdown）
      - `/robots.txt`（`src/pages/robots.txt.ts`）
      - `/og/default.png`・`/og/articles/[slug].png`・`/og/docs/[slug].png`・`/og/projects/[slug].png`（`src/lib/og.server.tsx` で `satori` + `@resvg/resvg-js` により PNG 生成。Google Fonts の Noto Sans JP TTF を `.generated/fonts/` にキャッシュ）
 

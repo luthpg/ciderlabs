@@ -30,6 +30,7 @@ function scoreSearchItem(item: SearchItem, words: string[]): number {
 
 export default function Search({ locale = 'ja' }: { locale?: Locale }) {
   const isEn = locale === 'en';
+  const searchEndpoint = isEn ? '/en/search.json' : '/search.json';
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -46,7 +47,7 @@ export default function Search({ locale = 'ja' }: { locale?: Locale }) {
     setStatus('loading');
 
     try {
-      request.current ??= fetch('/search.json').then(async (response) => {
+      request.current ??= fetch(searchEndpoint).then(async (response) => {
         if (!response.ok) {
           throw new Error('検索データを取得できませんでした');
         }
@@ -59,7 +60,7 @@ export default function Search({ locale = 'ja' }: { locale?: Locale }) {
       request.current = null;
       setStatus('error');
     }
-  }, []);
+  }, [searchEndpoint]);
 
   const open = useCallback(() => {
     if (dialog.current?.open) return;

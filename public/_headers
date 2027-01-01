@@ -4,6 +4,9 @@
 /search.json
   Cache-Control: public, max-age=0, must-revalidate
 
+/en/search.json
+  Cache-Control: public, max-age=0, must-revalidate
+
 /reactions.json
   Cache-Control: public, max-age=0, must-revalidate
 

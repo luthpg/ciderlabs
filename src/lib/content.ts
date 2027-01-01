@@ -75,7 +75,8 @@ export const getLibraryRegistryLink = (
   }
 };
 
-const DRAFT_MARKDOWN_PATTERN = /(?:記載予定|準備中|執筆中|TODO|TBD|WIP)/i;
+const DRAFT_MARKDOWN_PATTERN =
+  /(?:記載予定|準備中|執筆中)|\b(?:TODO|TBD|WIP)\b/i;
 
 export const getValidProjectMarkdown = (
   markdown?: string,

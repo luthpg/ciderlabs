@@ -93,7 +93,7 @@ function parseCliArgs(argv: string[]): CliOptions {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (!arg) continue;
+    if (!arg || arg === '--') continue;
 
     if (arg === '--dry-run') {
       options.dryRun = true;
@@ -674,7 +674,11 @@ async function main() {
         descriptionEn: translated.descriptionEn,
         translationHash: sourceHash,
         translationStatus: ['auto'] as ('auto' | 'locked')[],
-        ...(translated.markdownEn ? { markdownEn: translated.markdownEn } : {}),
+        ...(translated.markdownEn
+          ? { markdownEn: translated.markdownEn }
+          : item.endpoint === 'projects'
+            ? { markdownEn: '' }
+            : {}),
       };
 
       if (writeClient) {

@@ -83,7 +83,7 @@ jobs:
           if [ "$TRANSLATE_FORCE" = "true" ]; then
             args+=("--force")
           fi
-          pnpm run translate -- "${args[@]}"
+          pnpm run translate "${args[@]}"
 
   deploy:
     needs: translate
