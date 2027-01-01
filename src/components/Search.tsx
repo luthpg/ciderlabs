@@ -171,7 +171,20 @@ export default function Search({ locale = 'ja' }: { locale?: Locale }) {
         onClick={open}
         aria-label={isEn ? 'Search site' : 'サイト内を検索'}
       >
-        <span>{isEn ? 'Search' : '検索'}</span>
+        <svg
+          className="size-4 sm:hidden"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <span className="hidden sm:inline">{isEn ? 'Search' : '検索'}</span>
         <kbd>⌘ K</kbd>
       </button>
 

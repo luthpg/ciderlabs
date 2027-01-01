@@ -166,6 +166,11 @@ export const localizeLibrary = (library: Library, locale: Locale): Library => {
   };
 };
 
+const EN_TAG_LABELS = new Map<string, string>([
+  ['Chrome拡張機能', 'Chrome Extension'],
+  ['iOS ショートカット', 'iOS Shortcuts'],
+]);
+
 export const localizeProject = (project: Project, locale: Locale): Project => {
   if (locale === 'ja') return project;
   return {
@@ -173,6 +178,7 @@ export const localizeProject = (project: Project, locale: Locale): Project => {
     category: project.categoryEn ?? project.category,
     description: project.descriptionEn ?? project.description,
     markdown: project.markdownEn ?? project.markdown,
+    tags: project.tags.map((tag) => EN_TAG_LABELS.get(tag) ?? tag),
   };
 };
 
