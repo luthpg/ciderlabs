@@ -41,6 +41,7 @@ export function getNavigation(
   if (locale === 'ja') return navigation;
   return [
     { href: '/en/#projects', label: 'Projects' },
+    { href: '/en/#writing', label: 'Articles' },
     { href: '/en/#libraries', label: 'Libraries' },
     { href: '/en/#about', label: 'About' },
   ];
@@ -79,7 +80,7 @@ export const uiText = {
     darkModeLabel: 'Switch to dark mode',
     siteLinksLabel: 'Site links',
     docsListLabel: 'Libraries',
-    articlesListLabel: 'Articles (JA)',
+    articlesListLabel: 'Articles',
     langSwitchText: 'JA',
     langSwitchAriaLabel: '日本語に切り替え',
     langSwitchMobileLabel: '日本語 (JA)',

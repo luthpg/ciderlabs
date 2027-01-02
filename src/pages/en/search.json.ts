@@ -2,11 +2,14 @@ import type { APIRoute } from 'astro';
 
 import { getContent } from '../../lib/cms.server';
 import {
+  articleHref,
   buildLibrarySearchText,
   cleanExcerpt,
   docHref,
+  hasEnglishArticle,
   hasEnglishLibrary,
   hasEnglishProject,
+  localizeArticle,
   localizeLibrary,
   localizeProject,
   normalizeTags,
@@ -40,13 +43,17 @@ export const GET: APIRoute = async () => {
         keywords: buildLibrarySearchText(localized),
       };
     }),
-    ...articles.map((article) => ({
-      title: article.title,
-      href: article.url,
-      kind: 'Article (JA)',
-      type: 'article' as const,
-      keywords: `${cleanExcerpt(article.description, Number.POSITIVE_INFINITY)} ${normalizeTags(article.tags).join(' ')}`,
-    })),
+    ...articles.map((article) => {
+      const hasEn = hasEnglishArticle(article);
+      const localized = localizeArticle(article, 'en');
+      return {
+        title: localized.title,
+        href: articleHref(article.slug, hasEn ? 'en' : 'ja'),
+        kind: hasEn ? 'Article' : 'Article (JA)',
+        type: 'article' as const,
+        keywords: `${cleanExcerpt(localized.description, Number.POSITIVE_INFINITY)} ${normalizeTags(localized.tags, { locale: 'en' }).join(' ')}`,
+      };
+    }),
   ];
 
   return Response.json(items);

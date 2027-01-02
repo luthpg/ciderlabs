@@ -238,7 +238,9 @@ const enHreflangUrl = locale === 'en' ? canonical : alternateUrl;
           <a href={locale === 'en' ? '/en/docs/' : '/docs/'}>
             {t.docsListLabel}
           </a>
-          <a href="/articles/">{t.articlesListLabel}</a>
+          <a href={locale === 'en' ? '/en/articles/' : '/articles/'}>
+            {t.articlesListLabel}
+          </a>
           <a href="/rss.xml">RSS</a>
           <a href={site.github} target="_blank" rel="noopener noreferrer">
             GitHub ↗

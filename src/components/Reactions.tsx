@@ -1,13 +1,17 @@
 import '../styles/articles.css';
+import type { Locale } from '../i18n/ui';
 import { type Article, formatDate } from '../lib/content';
 
 export default function Reactions({
   article,
   showFetchedAt = false,
+  locale = 'ja',
 }: {
   article: Pick<Article, 'zennUrl' | 'qiitaUrl' | 'reactions'>;
   showFetchedAt?: boolean;
+  locale?: Locale;
 }) {
+  const isEn = locale === 'en';
   const sources = [
     {
       name: 'Zenn',
@@ -28,7 +32,9 @@ export default function Reactions({
     <div
       role="group"
       className="platform-reactions"
-      aria-label="外部サービスのリアクション"
+      aria-label={
+        isEn ? 'External platform reactions' : '外部サービスのリアクション'
+      }
     >
       {sources.map(({ name, url, value }) => {
         const hasLikes = value != null;
@@ -41,21 +47,31 @@ export default function Reactions({
               <strong>{name} ↗</strong>
             </a>
 
-            {hasLikes && <span>いいね {value.likes}</span>}
+            {hasLikes && (
+              <span>
+                {isEn ? `${value.likes} likes` : `いいね ${value.likes}`}
+              </span>
+            )}
 
-            {hasStocks && <span>ストック {value.stocks}</span>}
+            {hasStocks && (
+              <span>
+                {isEn ? `${value.stocks} stocks` : `ストック ${value.stocks}`}
+              </span>
+            )}
 
             {hasComments && (
               <a href={url} target="_blank" rel="noopener noreferrer">
-                コメント {value.comments}
+                {isEn
+                  ? `${value.comments} comments`
+                  : `コメント ${value.comments}`}
               </a>
             )}
 
             {showFetchedAt && value?.fetchedAt && (
               <small>
-                取得{' '}
+                {isEn ? 'Updated ' : '取得 '}
                 <time dateTime={value.fetchedAt} title={value.fetchedAt}>
-                  {formatDate(value.fetchedAt)}
+                  {formatDate(value.fetchedAt, locale)}
                 </time>
               </small>
             )}

@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import type { Locale } from '../i18n/ui';
 import {
   type Article,
   cleanExcerpt,
   formatDate,
   getLatestReactionDate,
+  hasEnglishArticle,
+  localizeArticle,
   normalizeTags,
   rankArticleTags,
 } from '../lib/content';
@@ -13,21 +16,32 @@ export default function ArticleList({
   articles,
   limit,
   showFilters = true,
+  locale = 'ja',
 }: {
   articles: Article[];
   limit?: number;
   showFilters?: boolean;
+  locale?: Locale;
 }) {
+  const isEn = locale === 'en';
   const [active, setActive] = useState<string | null>(null);
   const [showAllTags, setShowAllTags] = useState(false);
 
-  const normalizedArticles = articles.map((article) => ({
-    ...article,
-    tags: normalizeTags(article.tags),
-    description: cleanExcerpt(article.description),
-  }));
+  const normalizedArticles = articles.map((article) => {
+    const localized = localizeArticle(article, locale);
+    return {
+      ...localized,
+      isFallbackJa: isEn && !hasEnglishArticle(article),
+      tags: normalizeTags(localized.tags, { locale }),
+      description: cleanExcerpt(localized.description),
+    };
+  });
 
-  const { primaryTags, secondaryTags } = rankArticleTags(normalizedArticles, 5);
+  const { primaryTags, secondaryTags } = rankArticleTags(
+    normalizedArticles,
+    5,
+    locale,
+  );
 
   const filtered =
     active === null
@@ -51,7 +65,11 @@ export default function ArticleList({
       {showFilters && (
         <div className="filters-bar">
           {/* biome-ignore lint/a11y/useSemanticElements: 非フォーム要素のグループ化のため role="group" を使用 */}
-          <div role="group" className="filters" aria-label="記事のカテゴリ">
+          <div
+            role="group"
+            className="filters"
+            aria-label={isEn ? 'Article categories' : '記事のカテゴリ'}
+          >
             {[null, ...displayedTags].map((tag) => (
               <button
                 key={tag ?? 'all'}
@@ -59,7 +77,10 @@ export default function ArticleList({
                 aria-pressed={active === tag}
                 onClick={() => setActive(tag)}
               >
-                {tag ?? `すべて (${normalizedArticles.length})`}
+                {tag ??
+                  (isEn
+                    ? `All (${normalizedArticles.length})`
+                    : `すべて (${normalizedArticles.length})`)}
               </button>
             ))}
 
@@ -72,8 +93,12 @@ export default function ArticleList({
                   onClick={() => setShowAllTags((prev) => !prev)}
                 >
                   {showAllTags
-                    ? '詳細タグを閉じる'
-                    : `詳細なタグで絞り込む (+${hiddenSecondaryCount})`}
+                    ? isEn
+                      ? 'Hide extra tags'
+                      : '詳細タグを閉じる'
+                    : isEn
+                      ? `More tags (+${hiddenSecondaryCount})`
+                      : `詳細なタグで絞り込む (+${hiddenSecondaryCount})`}
                 </button>
               )}
           </div>
@@ -81,18 +106,32 @@ export default function ArticleList({
           <div className="filters-meta">
             <p className="filters-status" role="status">
               {active === null ? (
-                <span>全{visible.length}件を表示中</span>
+                <span>
+                  {isEn
+                    ? `Showing all ${visible.length} articles`
+                    : `全${visible.length}件を表示中`}
+                </span>
               ) : (
                 <>
                   <span>
-                    「<strong>{active}</strong>」の記事 {visible.length}件
+                    {isEn ? (
+                      <>
+                        {visible.length}{' '}
+                        {visible.length === 1 ? 'article' : 'articles'} tagged "
+                        <strong>{active}</strong>"
+                      </>
+                    ) : (
+                      <>
+                        「<strong>{active}</strong>」の記事 {visible.length}件
+                      </>
+                    )}
                   </span>
                   <button
                     type="button"
                     className="filter-reset"
                     onClick={() => setActive(null)}
                   >
-                    絞り込みを解除
+                    {isEn ? 'Clear filter' : '絞り込みを解除'}
                   </button>
                 </>
               )}
@@ -100,9 +139,9 @@ export default function ArticleList({
 
             {latestReactionDate && (
               <p className="reaction-date-note">
-                外部指標の集計日:{' '}
+                {isEn ? 'Reactions updated: ' : '外部指標の集計日: '}
                 <time dateTime={latestReactionDate}>
-                  {formatDate(latestReactionDate)}
+                  {formatDate(latestReactionDate, locale)}
                 </time>
               </p>
             )}
@@ -112,9 +151,9 @@ export default function ArticleList({
 
       {!showFilters && latestReactionDate && (
         <p className="reaction-date-note mb-3">
-          外部指標の集計日:{' '}
+          {isEn ? 'Reactions updated: ' : '外部指標の集計日: '}
           <time dateTime={latestReactionDate}>
-            {formatDate(latestReactionDate)}
+            {formatDate(latestReactionDate, locale)}
           </time>
         </p>
       )}
@@ -123,10 +162,13 @@ export default function ArticleList({
         {visible.map((article) => (
           <article className="article-entry" key={article.id}>
             <a className="article-row" href={article.url}>
-              <time dateTime={article.date}>{formatDate(article.date)}</time>
+              <time dateTime={article.date}>
+                {formatDate(article.date, locale)}
+              </time>
 
               <div>
                 <div className="tags">
+                  {article.isFallbackJa && <span>JA</span>}
                   {article.tags.map((tag) => (
                     <span key={tag}>{tag}</span>
                   ))}
@@ -140,12 +182,16 @@ export default function ArticleList({
               <span aria-hidden="true">→</span>
             </a>
 
-            <Reactions article={article} />
+            <Reactions article={article} locale={locale} />
           </article>
         ))}
       </div>
 
-      {!visible.length && <p className="py-8">該当する記事はありません。</p>}
+      {!visible.length && (
+        <p className="py-8">
+          {isEn ? 'No matching articles found.' : '該当する記事はありません。'}
+        </p>
+      )}
     </>
   );
 }

@@ -64,11 +64,10 @@ export function Hero({
               {isEn ? 'Explore Projects' : 'つくったものを見る'}{' '}
               <span aria-hidden="true">↓</span>
             </a>
-            {!isEn && (
-              <a className="button outline" href="#writing">
-                技術記事を読む <span aria-hidden="true">↓</span>
-              </a>
-            )}
+            <a className="button outline" href="#writing">
+              {isEn ? 'Read Articles' : '技術記事を読む'}{' '}
+              <span aria-hidden="true">↓</span>
+            </a>
             <a className="button outline" href={docsHref}>
               {isEn ? 'Libraries & Docs' : 'ライブラリ・導入ガイド'}{' '}
               <span aria-hidden="true">→</span>
@@ -129,8 +128,8 @@ export function Hero({
         {(isEn
           ? [
               ['Projects', counts.projects.length, '#projects'],
+              ['Articles', counts.articles.length, '#writing'],
               ['Libraries', counts.libraries.length, '#libraries'],
-              ['Articles (JA)', counts.articles.length, '/articles/'],
             ]
           : [
               ['つくったもの', counts.projects.length, '#projects'],
@@ -678,9 +677,7 @@ export function Libraries({
     <section id="libraries" className="section shell">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">
-            {isEn ? '02 / OPEN SOURCE' : '03 / OPEN SOURCE'}
-          </p>
+          <p className="eyebrow">03 / OPEN SOURCE</p>
           {isEn ? (
             <h2>Tools that make development smoother.</h2>
           ) : (

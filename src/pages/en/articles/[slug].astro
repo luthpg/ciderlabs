@@ -1,0 +1,189 @@
+---
+import type { GetStaticPaths } from 'astro';
+import 'zenn-content-css/lib/index.css';
+import '../../../styles/articles.css';
+import CopyMarkdownButton from '../../../components/CopyMarkdownButton.astro';
+import Reactions from '../../../components/Reactions';
+import ShareButton from '../../../components/ShareButton.astro';
+import TableOfContents from '../../../components/TableOfContents.astro';
+import { site } from '../../../config/site';
+import Base from '../../../layouts/Base.astro';
+import {
+  getArticleDocuments,
+  getArticles,
+} from '../../../lib/articles.server';
+import {
+  type ArticleDocument,
+  cleanExcerpt,
+  findRelatedArticles,
+  formatDate,
+  hasEnglishArticle,
+  localizeArticle,
+  normalizeTags,
+} from '../../../lib/content';
+
+export const getStaticPaths = (() =>
+  getArticleDocuments()
+    .filter((article) =>
+      Boolean(article.titleEn && article.htmlEn && article.markdownEn),
+    )
+    .map((article) => ({
+      params: { slug: article.slug },
+      props: { article },
+    }))) satisfies GetStaticPaths;
+
+interface Props {
+  article: ArticleDocument;
+}
+
+const { article } = Astro.props;
+const title = article.titleEn ?? article.title;
+const html = article.htmlEn ?? article.html;
+const markdown = article.markdownEn ?? article.markdown;
+const headings = article.headingsEn ?? article.headings;
+const hasEmbeds = article.hasEmbedsEn ?? article.hasEmbeds;
+const hasMath = article.hasMathEn ?? article.hasMath;
+const displayTags = normalizeTags(article.tags, { locale: 'en' });
+const displayDescription = cleanExcerpt(
+  article.descriptionEn ?? article.description,
+  140,
+);
+const relatedArticles = findRelatedArticles(getArticles(), {
+  slug: article.slug,
+  name: article.title,
+  tags: article.tags,
+}).map((related) => ({
+  ...localizeArticle(related, 'en'),
+  hasEn: hasEnglishArticle(related),
+}));
+---
+
+<Base
+  locale="en"
+  alternateHref={`/articles/${article.slug}/`}
+  title={`${title} | ${site.name}`}
+  description={displayDescription}
+  type="article"
+  ogImage={`/og/articles/${article.slug}.png`}
+>
+  <Fragment slot="head">
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href={new URL(`/en/articles/${article.slug}.md`, Astro.site)}
+    />
+    <meta property="article:published_time" content={article.date} />
+
+    {article.updatedAt && (
+      <meta property="article:modified_time" content={article.updatedAt} />
+    )}
+
+    {hasEmbeds && (
+      <script
+        is:inline
+        src="https://embed.zenn.studio/js/listen-embed-event.js"
+      ></script>
+    )}
+  </Fragment>
+
+  <div class="shell article-page">
+    <article class="article-body">
+      <div class="flex flex-wrap items-center gap-5">
+        <a class="back-link" href="/en/articles/">← Articles</a>
+        <a class="back-link" href="/en/#writing">Home</a>
+      </div>
+
+      <header class="article-title">
+        <div class="tags">
+          {displayTags.map(tag => <span>{tag}</span>)}
+        </div>
+
+        <h1>{title}</h1>
+
+        <p class="article-dates">
+          {site.author} · Published{' '}
+          <time datetime={article.date}>{formatDate(article.date, 'en')}</time>
+
+          {article.updatedAt && (
+            <span>
+              {' '}· Updated{' '}
+              <time datetime={article.updatedAt}>
+                {formatDate(article.updatedAt, 'en')}
+              </time>
+            </span>
+          )}
+        </p>
+
+        <p class="lead">{displayDescription}</p>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4">
+          <Reactions article={article} locale="en" showFetchedAt />
+          <div class="flex flex-wrap items-center gap-2">
+            <ShareButton locale="en" title={title} text={displayDescription} />
+            <CopyMarkdownButton locale="en" markdown={markdown} />
+          </div>
+        </div>
+      </header>
+
+      <TableOfContents
+        locale="en"
+        headings={headings}
+        variant="mobile"
+        layout="article"
+      />
+
+      <div class="znc doc-content" set:html={html} />
+
+      {
+        relatedArticles.length > 0 && (
+          <section class="project-section mt-12">
+            <h2>Related Articles</h2>
+            <div class="mt-4 grid gap-3">
+              {relatedArticles.map(related => (
+                <a class="related-article-card" href={related.url}>
+                  <div>
+                    <time datetime={related.date}>
+                      {formatDate(related.date, 'en')}
+                    </time>
+                    <strong>
+                      {related.title}
+                      {!related.hasEn && ' (JA)'}
+                    </strong>
+                  </div>
+                  <span aria-hidden="true">→</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        )
+      }
+
+      <footer class="article-end">
+        <p>Leave likes or comments on the original platform.</p>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <Reactions article={article} locale="en" showFetchedAt />
+          <ShareButton locale="en" title={title} text={displayDescription} />
+        </div>
+        <div class="mt-6">
+          <a class="text-link" href="/en/articles/">← View all articles</a>
+        </div>
+      </footer>
+    </article>
+
+    <TableOfContents
+      locale="en"
+      headings={headings}
+      variant="desktop"
+      layout="article"
+    />
+  </div>
+
+  {
+    hasMath && (
+      <script>
+        if (document.querySelector('embed-katex')) {
+          import('zenn-embed-elements');
+        }
+      </script>
+    )
+  }
+</Base>

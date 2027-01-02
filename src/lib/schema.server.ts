@@ -209,11 +209,19 @@ export const snapshotSchema = z.object({
   items: z.record(z.string(), reactionsSchema),
 });
 
+const headingSchema = z.object({
+  id: text,
+  text: z.string(),
+  level: z.number().int(),
+});
+
 export const articleSchema = z.object({
   id: slug,
   slug,
   title: text,
   description: text,
+  titleEn: text.optional(),
+  descriptionEn: text.optional(),
   url: z.string().regex(/^\/articles\/[a-z0-9-]+\/$/),
   tags: z.array(text),
   date,
@@ -226,15 +234,14 @@ export const articleSchema = z.object({
 export const articleDocumentSchema = articleSchema.extend({
   markdown: z.string(),
   html: z.string(),
-  headings: z.array(
-    z.object({
-      id: text,
-      text: z.string(),
-      level: z.number().int(),
-    }),
-  ),
+  headings: z.array(headingSchema),
   hasEmbeds: z.boolean(),
   hasMath: z.boolean(),
+  markdownEn: z.string().optional(),
+  htmlEn: z.string().optional(),
+  headingsEn: z.array(headingSchema).optional(),
+  hasEmbedsEn: z.boolean().optional(),
+  hasMathEn: z.boolean().optional(),
 });
 
 export type TranslationStatus = z.infer<typeof translationStatusValue>;
