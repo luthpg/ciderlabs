@@ -108,7 +108,7 @@ export default function ArticleList({
               {active === null ? (
                 <span>
                   {isEn
-                    ? `Showing all ${visible.length} articles`
+                    ? `Showing all ${visible.length} ${visible.length === 1 ? 'article' : 'articles'}`
                     : `全${visible.length}件を表示中`}
                 </span>
               ) : (

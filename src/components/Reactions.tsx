@@ -49,20 +49,24 @@ export default function Reactions({
 
             {hasLikes && (
               <span>
-                {isEn ? `${value.likes} likes` : `いいね ${value.likes}`}
+                {isEn
+                  ? `${value.likes} ${value.likes === 1 ? 'like' : 'likes'}`
+                  : `いいね ${value.likes}`}
               </span>
             )}
 
             {hasStocks && (
               <span>
-                {isEn ? `${value.stocks} stocks` : `ストック ${value.stocks}`}
+                {isEn
+                  ? `${value.stocks} ${value.stocks === 1 ? 'stock' : 'stocks'}`
+                  : `ストック ${value.stocks}`}
               </span>
             )}
 
             {hasComments && (
               <a href={url} target="_blank" rel="noopener noreferrer">
                 {isEn
-                  ? `${value.comments} comments`
+                  ? `${value.comments} ${value.comments === 1 ? 'comment' : 'comments'}`
                   : `コメント ${value.comments}`}
               </a>
             )}

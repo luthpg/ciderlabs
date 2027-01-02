@@ -387,7 +387,10 @@ export async function buildArticles(
 
   const published = await buildSourceIndex(root);
   const files = new Map<string, string>();
-  const enSources = new Map<string, string>();
+  const enSources = new Map<
+    string,
+    { meta: z.infer<typeof enFrontmatterSchema>; body: string }
+  >();
   const enLinkMap = new Map<string, string>();
 
   for (const article of published) {
@@ -403,8 +406,14 @@ export async function buildArticles(
     const enCandidate = path.resolve(root, 'translations', 'en', `${stem}.md`);
     try {
       const enFile = await withinRoot(enCandidate);
-      enSources.set(article.id, enFile);
-      enLinkMap.set(file, `/en/articles/${article.slug}/`);
+      const enMarkdown = await readMarkdown(enFile);
+      const enMeta = enFrontmatterSchema.parse(enMarkdown.meta);
+      if (enMarkdown.body.trim().length > 0) {
+        enSources.set(article.id, { meta: enMeta, body: enMarkdown.body });
+        enLinkMap.set(file, `/en/articles/${article.slug}/`);
+      } else {
+        enLinkMap.set(file, `/articles/${article.slug}/`);
+      }
     } catch (error) {
       if (!isMissingFile(error)) {
         throw error;
@@ -449,28 +458,28 @@ export async function buildArticles(
       | undefined;
 
     if (enSource) {
-      const enMarkdown = await readMarkdown(enSource);
-      const enMeta = enFrontmatterSchema.parse(enMarkdown.meta);
       const enRendered = await renderAndResolveArticle({
-        body: enMarkdown.body,
-        title: enMeta.title,
+        body: enSource.body,
+        title: enSource.meta.title,
         source,
         root,
         withinRoot,
         linkMap: enLinkMap,
         locale: 'en',
       });
-      enFields = {
-        titleEn: enMeta.title,
-        descriptionEn:
-          enMeta.description ??
-          extractExcerptFromHtml(enRendered.$, enMeta.title),
-        markdownEn: enRendered.markdown,
-        htmlEn: enRendered.html,
-        headingsEn: enRendered.headings,
-        hasEmbedsEn: enRendered.hasEmbeds,
-        hasMathEn: enRendered.hasMath,
-      };
+      if (enRendered.html.trim() && enRendered.markdown.trim()) {
+        enFields = {
+          titleEn: enSource.meta.title,
+          descriptionEn:
+            enSource.meta.description ??
+            extractExcerptFromHtml(enRendered.$, enSource.meta.title),
+          markdownEn: enRendered.markdown,
+          htmlEn: enRendered.html,
+          headingsEn: enRendered.headings,
+          hasEmbedsEn: enRendered.hasEmbeds,
+          hasMathEn: enRendered.hasMath,
+        };
+      }
     }
 
     output.push({
