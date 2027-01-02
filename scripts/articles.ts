@@ -3,7 +3,7 @@ import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { load } from 'cheerio';
 import { z } from 'zod';
-import { normalizeTags } from '../src/lib/content.ts';
+import { cleanExcerpt, normalizeTags } from '../src/lib/content.ts';
 import {
   renderMarkdown,
   sanitizeMarkdownForCopy,
@@ -31,6 +31,39 @@ const frontmatterSchema = z.object({
     )
     .optional(),
 });
+
+const enFrontmatterSchema = z.object({
+  title: z.string().trim().min(1),
+  description: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+});
+
+function isMissingFile(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'ENOENT';
+}
+
+function extractExcerptFromHtml(
+  $: ReturnType<typeof load>,
+  fallbackTitle: string,
+): string {
+  const parts: string[] = [];
+
+  for (const paragraph of $.root().children('p').toArray()) {
+    const node = $(paragraph).clone();
+    node
+      .find('img, iframe, script, style, sup, a.embed-fallback-link')
+      .remove();
+    const text = node.text().replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    parts.push(text);
+    if (parts.join(' ').length >= 160) break;
+  }
+
+  return cleanExcerpt(parts.join(' ') || fallbackTitle, 160);
+}
 
 function safeDecodeURIComponent(value: string): string {
   try {
@@ -241,6 +274,111 @@ function rewriteMarkdownUrls(
     .join('\n');
 }
 
+async function renderAndResolveArticle(params: {
+  body: string;
+  title: string;
+  source: string;
+  root: string;
+  withinRoot: (candidate: string) => Promise<string>;
+  linkMap: ReadonlyMap<string, string>;
+  locale: 'ja' | 'en';
+}) {
+  const { body, title, source, root, withinRoot, linkMap, locale } = params;
+  const rendered = await renderMarkdown(body, { locale });
+  const $ = load(rendered.html, {}, false);
+  const resolvedUrls = new Map<string, string>();
+  const recordResolvedUrl = (rawUrl: string, resolved: string) => {
+    resolvedUrls.set(rawUrl, resolved);
+    const decoded = safeDecodeURIComponent(rawUrl);
+    if (decoded !== rawUrl && !resolvedUrls.has(decoded)) {
+      resolvedUrls.set(decoded, resolved);
+    }
+  };
+
+  for (const element of $('img[src], a[href]').toArray()) {
+    const node = $(element);
+    const isImage = element.tagName === 'img';
+    const attribute = isImage ? 'src' : 'href';
+    const rawUrl = node.attr(attribute);
+    if (!rawUrl) {
+      continue;
+    }
+
+    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(rawUrl)) {
+      continue;
+    }
+
+    const match = rawUrl.match(/^([^?#]+)(.*)$/);
+
+    if (!match) {
+      continue;
+    }
+
+    const pathname = decodeURIComponent(match[1]);
+    const extension = path.extname(pathname).toLowerCase();
+    const isMarkdown = extension === '.md';
+
+    const isAsset = [
+      '.png',
+      '.jpg',
+      '.jpeg',
+      '.webp',
+      '.gif',
+      '.avif',
+      '.svg',
+      '.pdf',
+    ].includes(extension);
+
+    if (!isImage && !isMarkdown && !isAsset) {
+      continue;
+    }
+
+    const local = await withinRoot(
+      pathname.startsWith('/')
+        ? path.resolve(root, `.${pathname}`)
+        : path.resolve(path.dirname(source), pathname),
+    );
+
+    if (isMarkdown) {
+      const href = linkMap.get(local);
+
+      if (!href) {
+        throw new Error(`未公開記事へのリンクがあります: ${rawUrl}`);
+      }
+
+      const resolved = href + match[2];
+      node.attr(attribute, resolved);
+      recordResolvedUrl(rawUrl, resolved);
+      continue;
+    }
+
+    if (!isAsset) {
+      throw new Error(`未対応の画像形式です: ${rawUrl}`);
+    }
+
+    const bytes = await readFile(local);
+    const filename =
+      createHash('sha256').update(bytes).digest('hex') + extension;
+
+    await writeFile(path.join('public/article-assets', filename), bytes);
+
+    const resolved = `/article-assets/${filename}${match[2]}`;
+    node.attr(attribute, resolved);
+    recordResolvedUrl(rawUrl, resolved);
+  }
+
+  return {
+    $,
+    html: $.html(),
+    markdown: sanitizeMarkdownForCopy(rewriteMarkdownUrls(body, resolvedUrls), {
+      title,
+    }),
+    headings: rendered.headings,
+    hasEmbeds: rendered.hasEmbeds,
+    hasMath: rendered.hasMath,
+  };
+}
+
 export async function buildArticles(
   contentDirectory: string,
 ): Promise<ArticleDocument[]> {
@@ -249,6 +387,11 @@ export async function buildArticles(
 
   const published = await buildSourceIndex(root);
   const files = new Map<string, string>();
+  const enSources = new Map<
+    string,
+    { meta: z.infer<typeof enFrontmatterSchema>; body: string }
+  >();
+  const enLinkMap = new Map<string, string>();
 
   for (const article of published) {
     const file = await withinRoot(path.resolve(root, article.file));
@@ -258,6 +401,25 @@ export async function buildArticles(
     }
 
     files.set(file, `/articles/${article.slug}/`);
+
+    const stem = path.basename(article.file, '.md');
+    const enCandidate = path.resolve(root, 'translations', 'en', `${stem}.md`);
+    try {
+      const enFile = await withinRoot(enCandidate);
+      const enMarkdown = await readMarkdown(enFile);
+      const enMeta = enFrontmatterSchema.parse(enMarkdown.meta);
+      if (enMarkdown.body.trim().length > 0) {
+        enSources.set(article.id, { meta: enMeta, body: enMarkdown.body });
+        enLinkMap.set(file, `/en/articles/${article.slug}/`);
+      } else {
+        enLinkMap.set(file, `/articles/${article.slug}/`);
+      }
+    } catch (error) {
+      if (!isMissingFile(error)) {
+        throw error;
+      }
+      enLinkMap.set(file, `/articles/${article.slug}/`);
+    }
   }
 
   await mkdir('public/article-assets', {
@@ -271,84 +433,53 @@ export async function buildArticles(
 
     const markdown = await readMarkdown(source);
     const meta = frontmatterSchema.parse(markdown.meta);
-    const rendered = await renderMarkdown(markdown.body);
-    const $ = load(rendered.html, {}, false);
-    const resolvedUrls = new Map<string, string>();
-    const recordResolvedUrl = (rawUrl: string, resolved: string) => {
-      resolvedUrls.set(rawUrl, resolved);
-      const decoded = safeDecodeURIComponent(rawUrl);
-      if (decoded !== rawUrl && !resolvedUrls.has(decoded)) {
-        resolvedUrls.set(decoded, resolved);
+    const jaRendered = await renderAndResolveArticle({
+      body: markdown.body,
+      title: meta.title,
+      source,
+      root,
+      withinRoot,
+      linkMap: files,
+      locale: 'ja',
+    });
+
+    const enSource = enSources.get(article.id);
+    let enFields:
+      | Pick<
+          ArticleDocument,
+          | 'titleEn'
+          | 'descriptionEn'
+          | 'markdownEn'
+          | 'htmlEn'
+          | 'headingsEn'
+          | 'hasEmbedsEn'
+          | 'hasMathEn'
+        >
+      | undefined;
+
+    if (enSource) {
+      const enRendered = await renderAndResolveArticle({
+        body: enSource.body,
+        title: enSource.meta.title,
+        source,
+        root,
+        withinRoot,
+        linkMap: enLinkMap,
+        locale: 'en',
+      });
+      if (enRendered.html.trim() && enRendered.markdown.trim()) {
+        enFields = {
+          titleEn: enSource.meta.title,
+          descriptionEn:
+            enSource.meta.description ??
+            extractExcerptFromHtml(enRendered.$, enSource.meta.title),
+          markdownEn: enRendered.markdown,
+          htmlEn: enRendered.html,
+          headingsEn: enRendered.headings,
+          hasEmbedsEn: enRendered.hasEmbeds,
+          hasMathEn: enRendered.hasMath,
+        };
       }
-    };
-
-    for (const element of $('img[src], a[href]').toArray()) {
-      const node = $(element);
-      const isImage = element.tagName === 'img';
-      const attribute = isImage ? 'src' : 'href';
-      const rawUrl = node.attr(attribute)!;
-
-      if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(rawUrl)) {
-        continue;
-      }
-
-      const match = rawUrl.match(/^([^?#]+)(.*)$/);
-
-      if (!match) {
-        continue;
-      }
-
-      const pathname = decodeURIComponent(match[1]);
-      const extension = path.extname(pathname).toLowerCase();
-      const isMarkdown = extension === '.md';
-
-      const isAsset = [
-        '.png',
-        '.jpg',
-        '.jpeg',
-        '.webp',
-        '.gif',
-        '.avif',
-        '.svg',
-        '.pdf',
-      ].includes(extension);
-
-      if (!isImage && !isMarkdown && !isAsset) {
-        continue;
-      }
-
-      const local = await withinRoot(
-        pathname.startsWith('/')
-          ? path.resolve(root, `.${pathname}`)
-          : path.resolve(path.dirname(source), pathname),
-      );
-
-      if (isMarkdown) {
-        const href = files.get(local);
-
-        if (!href) {
-          throw new Error(`未公開記事へのリンクがあります: ${rawUrl}`);
-        }
-
-        const resolved = href + match[2];
-        node.attr(attribute, resolved);
-        recordResolvedUrl(rawUrl, resolved);
-        continue;
-      }
-
-      if (!isAsset) {
-        throw new Error(`未対応の画像形式です: ${rawUrl}`);
-      }
-
-      const bytes = await readFile(local);
-      const filename =
-        createHash('sha256').update(bytes).digest('hex') + extension;
-
-      await writeFile(path.join('public/article-assets', filename), bytes);
-
-      const resolved = `/article-assets/${filename}${match[2]}`;
-      node.attr(attribute, resolved);
-      recordResolvedUrl(rawUrl, resolved);
     }
 
     output.push({
@@ -375,16 +506,12 @@ export async function buildArticles(
           article.qiita.id
         : undefined,
       reactions: {},
-      markdown: sanitizeMarkdownForCopy(
-        rewriteMarkdownUrls(markdown.body, resolvedUrls),
-        {
-          title: meta.title,
-        },
-      ),
-      html: $.html(),
-      headings: rendered.headings,
-      hasEmbeds: rendered.hasEmbeds,
-      hasMath: rendered.hasMath,
+      markdown: jaRendered.markdown,
+      html: jaRendered.html,
+      headings: jaRendered.headings,
+      hasEmbeds: jaRendered.hasEmbeds,
+      hasMath: jaRendered.hasMath,
+      ...enFields,
     });
   }
 

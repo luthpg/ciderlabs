@@ -1,0 +1,62 @@
+---
+import ArticleList from '../../../components/ArticleList';
+import { site } from '../../../config/site';
+import Base from '../../../layouts/Base.astro';
+import { getContent } from '../../../lib/cms.server';
+
+const content = await getContent();
+---
+
+<Base
+  locale="en"
+  alternateHref="/articles/"
+  title={`Articles | ${site.name}`}
+  description="Technical articles on Google Apps Script, TypeScript, personal web apps, and security."
+>
+  <section class="section shell">
+    <a class="back-link" href="/en/#writing">← Back to home</a>
+
+    <div class="section-heading mt-6">
+      <div>
+        <p class="eyebrow">WRITING ARCHIVE</p>
+        <h1>Notes from building.</h1>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-5">
+        <a class="text-link" href="/rss.xml">
+          RSS
+        </a>
+        <a
+          class="text-link"
+          href={site.zenn}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Zenn ↗
+        </a>
+        <a
+          class="text-link"
+          href={site.qiita}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Qiita ↗
+        </a>
+      </div>
+    </div>
+
+    <p class="lead max-w-3xl">
+      Writing about Google Apps Script (GAS) and TypeScript libraries, web app
+      authentication and encryption, and everyday developer tooling.
+    </p>
+
+    <div class="mt-8">
+      <ArticleList
+        articles={content.articles}
+        locale="en"
+        showFilters
+        client:load
+      />
+    </div>
+  </section>
+</Base>

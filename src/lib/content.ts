@@ -20,6 +20,10 @@ export const getDocsIndexHref = (locale: Locale = 'ja') =>
   locale === 'en' ? '/en/docs/' : '/docs/';
 export const docHref = (slug: string, locale: Locale = 'ja') =>
   locale === 'en' ? `/en/docs/${slug}/` : `/docs/${slug}/`;
+export const getArticlesIndexHref = (locale: Locale = 'ja') =>
+  locale === 'en' ? '/en/articles/' : '/articles/';
+export const articleHref = (slug: string, locale: Locale = 'ja') =>
+  locale === 'en' ? `/en/articles/${slug}/` : `/articles/${slug}/`;
 
 export interface LibraryRegistryLink {
   href: string;
@@ -156,6 +160,9 @@ export const hasEnglishProject = (project: Project): boolean => {
   return Boolean(getValidProjectMarkdown(project.markdownEn));
 };
 
+export const hasEnglishArticle = (article: Article): boolean =>
+  Boolean(article.titleEn?.trim());
+
 export const localizeLibrary = (library: Library, locale: Locale): Library => {
   if (locale === 'ja') return library;
   return {
@@ -169,6 +176,8 @@ export const localizeLibrary = (library: Library, locale: Locale): Library => {
 const EN_TAG_LABELS = new Map<string, string>([
   ['Chrome拡張機能', 'Chrome Extension'],
   ['iOS ショートカット', 'iOS Shortcuts'],
+  ['セキュリティ', 'Security'],
+  ['テスト', 'Testing'],
 ]);
 
 export const localizeProject = (project: Project, locale: Locale): Project => {
@@ -179,6 +188,18 @@ export const localizeProject = (project: Project, locale: Locale): Project => {
     description: project.descriptionEn ?? project.description,
     markdown: project.markdownEn ?? project.markdown,
     tags: project.tags.map((tag) => EN_TAG_LABELS.get(tag) ?? tag),
+  };
+};
+
+export const localizeArticle = (article: Article, locale: Locale): Article => {
+  if (locale === 'ja') return article;
+  const hasEn = hasEnglishArticle(article);
+  return {
+    ...article,
+    title: article.titleEn ?? article.title,
+    description: article.descriptionEn ?? article.description,
+    url: hasEn ? articleHref(article.slug, 'en') : article.url,
+    tags: article.tags.map((tag) => EN_TAG_LABELS.get(tag) ?? tag),
   };
 };
 
@@ -224,9 +245,12 @@ const TAG_ALIASES: Record<string, string> = {
 
 const EVENT_TAG_PATTERN = /(?:fes|contest)\d{4}|^\d{4}/i;
 
-export const normalizeTag = (tag: string): string => {
+export const normalizeTag = (tag: string, locale: Locale = 'ja'): string => {
   const trimmed = tag.trim();
-  return TAG_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+  const normalized = TAG_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+  return locale === 'en'
+    ? (EN_TAG_LABELS.get(normalized) ?? normalized)
+    : normalized;
 };
 
 export const isEventTag = (tag: string): boolean =>
@@ -234,14 +258,15 @@ export const isEventTag = (tag: string): boolean =>
 
 export const normalizeTags = (
   tags: string[],
-  options?: { includeEventTags?: boolean },
+  options?: { includeEventTags?: boolean; locale?: Locale },
 ): string[] => {
   const includeEvents = options?.includeEventTags ?? false;
+  const locale = options?.locale ?? 'ja';
   return [
     ...new Set(
       tags
         .filter((tag) => includeEvents || !isEventTag(tag))
-        .map(normalizeTag)
+        .map((tag) => normalizeTag(tag, locale))
         .filter(Boolean),
     ),
   ];
@@ -250,17 +275,21 @@ export const normalizeTags = (
 export const rankArticleTags = (
   articles: Pick<Article, 'tags'>[],
   primaryLimit = 5,
+  locale: Locale = 'ja',
 ): { primaryTags: string[]; secondaryTags: string[] } => {
   const counts = new Map<string, number>();
 
   for (const article of articles) {
-    for (const tag of normalizeTags(article.tags)) {
+    for (const tag of normalizeTags(article.tags, { locale })) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
   }
 
   const sorted = [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'))
+    .sort(
+      (a, b) =>
+        b[1] - a[1] || a[0].localeCompare(b[0], locale === 'en' ? 'en' : 'ja'),
+    )
     .map(([tag]) => tag);
 
   return {

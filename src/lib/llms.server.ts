@@ -3,13 +3,16 @@ import { type Locale, siteMeta } from '../i18n/ui';
 import {
   type Article,
   type ArticleDocument,
+  articleHref,
   cleanExcerpt,
   docHref,
   getLibraryRegistryLink,
   getValidProjectMarkdown,
+  hasEnglishArticle,
   hasEnglishLibrary,
   hasEnglishProject,
   type Library,
+  localizeArticle,
   localizeLibrary,
   localizeProject,
   normalizeTags,
@@ -127,9 +130,19 @@ export function buildProjectMarkdown(
 export function buildArticleMarkdown(
   article: ArticleDocument,
   siteUrl: URL,
+  locale: Locale = 'ja',
 ): string {
-  const canonicalUrl = new URL(article.url, siteUrl).toString();
-  const tags = normalizeTags(article.tags);
+  const useEn =
+    locale === 'en' && Boolean(article.titleEn && article.markdownEn);
+  const title = useEn ? (article.titleEn ?? article.title) : article.title;
+  const markdown = useEn
+    ? (article.markdownEn ?? article.markdown)
+    : article.markdown;
+  const canonicalUrl = new URL(
+    useEn ? articleHref(article.slug, 'en') : article.url,
+    siteUrl,
+  ).toString();
+  const tags = normalizeTags(article.tags, { locale: useEn ? 'en' : 'ja' });
   const metaLines = [
     `- URL: ${canonicalUrl}`,
     `- Published: ${article.date}`,
@@ -139,9 +152,9 @@ export function buildArticleMarkdown(
     ...(article.qiitaUrl ? [`- Qiita: ${article.qiitaUrl}`] : []),
   ];
 
-  const body = stripLeadingH1(article.markdown);
+  const body = stripLeadingH1(markdown);
 
-  return [`# ${article.title}`, metaLines.join('\n'), body]
+  return [`# ${title}`, metaLines.join('\n'), body]
     .filter(Boolean)
     .join('\n\n');
 }
@@ -154,7 +167,9 @@ export function buildLlmsTxt(params: {
 }): string {
   const { projects, libraries, articles, siteUrl } = params;
   const hasAnyEn =
-    libraries.some(hasEnglishLibrary) || projects.some(hasEnglishProject);
+    libraries.some(hasEnglishLibrary) ||
+    projects.some(hasEnglishProject) ||
+    articles.some(hasEnglishArticle);
   const siteDescription = hasAnyEn ? siteMeta.en.description : site.description;
   const sections: string[] = [
     `# ${site.name}`,
@@ -211,12 +226,16 @@ export function buildLlmsTxt(params: {
         '## Articles',
         '',
         ...articles.map((article) => {
+          const useEn = hasEnglishArticle(article);
+          const localized = useEn ? localizeArticle(article, 'en') : article;
           const href = new URL(
-            `/articles/${article.slug}.md`,
+            useEn
+              ? `/en/articles/${article.slug}.md`
+              : `/articles/${article.slug}.md`,
             siteUrl,
           ).toString();
-          const excerpt = cleanExcerpt(article.description, 140);
-          return `- [${article.title}](${href}): ${normalizeOneLine(excerpt)}`;
+          const excerpt = cleanExcerpt(localized.description, 140);
+          return `- [${localized.title}](${href}): ${normalizeOneLine(excerpt)}`;
         }),
       ].join('\n'),
     );
@@ -231,6 +250,11 @@ export function buildLlmsTxt(params: {
       const slug = projectSlug(project);
       const href = new URL(`/projects/${slug}.md`, siteUrl).toString();
       return `- [${project.name} (JA)](${href}): ${normalizeOneLine(project.description)}`;
+    }),
+    ...articles.filter(hasEnglishArticle).map((article) => {
+      const href = new URL(`/articles/${article.slug}.md`, siteUrl).toString();
+      const excerpt = cleanExcerpt(article.description, 140);
+      return `- [${article.title} (JA)](${href}): ${normalizeOneLine(excerpt)}`;
     }),
   ];
 
